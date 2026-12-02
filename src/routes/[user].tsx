@@ -8,7 +8,7 @@ import {
   type ParentProps,
 } from 'solid-js'
 import { useParams, useLocation, A } from '@solidjs/router'
-import { Title } from '@solidjs/meta'
+import { Link, Title } from '@solidjs/meta'
 import {
   AlertTriangle,
   Ban,
@@ -428,6 +428,18 @@ export default function UserLayout(props: ParentProps) {
   return (
     <div class="flex min-h-dvh flex-col">
       <Title>{slug()} - bbdsmlr</Title>
+      <Link
+        rel="alternate"
+        type="application/rss+xml"
+        title={`${slug()} - RSS (bbdsmlr)`}
+        href={rssHref()}
+      />
+      <Link
+        rel="alternate"
+        type="application/rss+xml"
+        title={`${slug()} - RSS (BDSMLR)`}
+        href={`https://${slug()}.bdsmlr.com/rss`}
+      />
       <Header info={`@${slug()}`} />
       <Show when={error()}>
         <Alert

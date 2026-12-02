@@ -33,6 +33,16 @@ export interface ChangelogDay {
  */
 export const changelog: ChangelogDay[] = [
   {
+    date: "2026-12-02",
+    changes: [
+      {
+        kind: "Added",
+        title: "Profile pages advertise their RSS feeds",
+        body: "The head of every profile page now links to both this site's RSS feed and the official BDSMLR feed. Feed readers that detect feeds automatically can subscribe to either one straight from the profile.",
+      },
+    ],
+  },
+  {
     date: "2026-11-27",
     changes: [
       {
