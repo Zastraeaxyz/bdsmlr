@@ -2,7 +2,7 @@
 
 - Use conventional commits (`feat:`, `fix:`, `chore:`, ...) and commit in small, frequent increments.
 - never leave uncommitted changes
-- After committing deploy the bot with `mise deploy`
+- After committing, always push to `main` before deploying changes, then deploy with `mise deploy`
 - `mise deploy` waits for the Railway build and then posts the unannounced entries from `src/lib/changelog.ts` to the project Discord webhook. Preview the payload with `pnpm notify:changelog -- --dry-run`. The webhook lives in the gitignored `.mise.local.toml` as `DISCORD_CHANGELOG_WEBHOOK`, and posted entry ids are tracked in the gitignored `.discord-notified.json`.
 - Always commit as `Author: zastraeaxyz <zastraea@proton.me>`
 - At the end of plans, include a tldr section
