@@ -36,6 +36,11 @@ export const changelog: ChangelogDay[] = [
     date: "2026-12-07",
     changes: [
       {
+        kind: "Fixed",
+        title: "Liked posts keep loading in both directions",
+        body: "The liked feed now loads page after page in both Newest and Oldest without repeating posts, and it stops once a page brings nothing new. Your sort choice is kept in the link, so reloading or sharing it opens the same order instead of mixing pages.",
+      },
+      {
         kind: "Added",
         title: "Liked posts in the account menu",
         body: "The account menu now has a Liked shortcut, matching the one in the sidebar.",

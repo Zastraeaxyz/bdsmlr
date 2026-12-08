@@ -1,19 +1,18 @@
-import { createSignal, createEffect, For, Show } from "solid-js";
+import { createSignal, createEffect, Show } from "solid-js";
 import { FeedErrorNotice } from "~/components/FeedErrorNotice";
 import { useSearchParams } from "@solidjs/router";
 import { Title } from "@solidjs/meta";
-import {
-  listBlogActivity,
-  SortField,
-  SortOrder,
-  type Post,
-} from "~/lib/api";
+import { SortField, SortOrder, type Post } from "~/lib/api";
 import { useAuth } from "~/lib/useAuth";
 import SortDropdown, { sortOptionLabel } from "~/components/SortDropdown";
+import {
+  fetchLikedPage,
+  parseSort,
+  serializeSort,
+} from "~/lib/likedPosts";
 import { createMediaGallery } from "~/lib/mediaGallery";
 import { Page, PageHeader } from "~/components/Page";
 import { FeedSkeleton, EmptyState } from "~/components/FeedStates";
-import { Alert, AlertDescription } from "~/components/ui/alert";
 import { LightBox } from "~/components/LightBox";
 import ViewDropdown from "~/components/ViewDropdown";
 import { AutoLoadMore } from "~/components/AutoLoadMore";
@@ -29,21 +28,41 @@ export default function LikedPosts() {
   const { user, activeBlogId } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const initialSort = parseSort(searchParams.sort);
   const [posts, setPosts] = createSignal<Post[]>([]);
   const [loading, setLoading] = createSignal(true);
   const [loadingMore, setLoadingMore] = createSignal(false);
   const [hasMore, setHasMore] = createSignal(true);
   const [error, setError] = createSignal("");
   const gallery = createMediaGallery({ posts: () => posts() });
-  const [sortField, setSortField] = createSignal<number>(SortField.Date);
-  const [sortOrder, setSortOrder] = createSignal<number>(SortOrder.Descending);
+  const [sortField, setSortField] = createSignal<number>(
+    initialSort?.field ?? SortField.Date,
+  );
+  const [sortOrder, setSortOrder] = createSignal<number>(
+    initialSort?.order ?? SortOrder.Descending,
+  );
   const [view, setView] = createSignal<FeedView>(loadFeedView());
   let nextPageToken: string | null =
     typeof searchParams.page_token === "string" ? searchParams.page_token : null;
 
-  const syncUrl = () => {
+  // Every post id already on screen, and every cursor already spent. Both keep
+  // the feed from appending the same page twice if the server repeats itself.
+  const seenIds = new Set<number>();
+  const seenTokens = new Set<string>();
+
+  const syncUrl = (includeToken: boolean) => {
+    const nonDefaultSort =
+      sortField() !== SortField.Date || sortOrder() !== SortOrder.Descending;
+    // Set missing keys to undefined explicitly: setSearchParams merges, so
+    // omitting a key would leave the previous token or sort in the URL.
     setSearchParams(
-      { page_token: nextPageToken || undefined },
+      {
+        page_token:
+          includeToken && nextPageToken ? nextPageToken : undefined,
+        sort: nonDefaultSort
+          ? serializeSort(sortField(), sortOrder())
+          : undefined,
+      },
       { replace: true },
     );
   };
@@ -56,26 +75,31 @@ export default function LikedPosts() {
       setLoading(false);
       return;
     }
+    const token = nextPageToken;
+    seenIds.clear();
+    seenTokens.clear();
+    if (token) seenTokens.add(token);
     setLoading(true);
     setLoadingMore(false);
     setError("");
     setPosts([]);
     setHasMore(true);
     try {
-      const data = await listBlogActivity({
-        blog_id: blogId,
-        sort_field: sortField(),
-        order: sortOrder(),
-        post_types: [1, 2, 3, 4, 5, 6, 7],
-        activity_kinds: ["like"],
-        page: nextPageToken
-          ? { page_size: 20, page_token: nextPageToken }
-          : { page_size: 20 },
+      const page = await fetchLikedPage({
+        blogId,
+        sortField: sortField(),
+        sortOrder: sortOrder(),
+        pageToken: token,
+        seen: seenIds,
+        seenTokens,
       });
-      const incoming = data.posts ?? [];
-      setPosts(incoming);
-      nextPageToken = data.page?.nextPageToken ?? null;
-      if (!nextPageToken) setHasMore(false);
+      setPosts(page.posts);
+      nextPageToken = page.nextPageToken;
+      setHasMore(!page.exhausted);
+      // Keep the URL clean on the first page. A reload that started from a
+      // token keeps its place, but a fresh visit does not get a token until the
+      // visitor loads a second page.
+      syncUrl(Boolean(token));
     } catch (err: unknown) {
       setError((err as Error)?.message || "Failed to load liked posts");
     } finally {
@@ -84,33 +108,47 @@ export default function LikedPosts() {
   };
 
   createEffect(() => {
-    fetchLiked();
+    // Restart the feed when the viewer, active blog, or sort changes.
+    user();
+    activeBlogId();
+    sortField();
+    sortOrder();
+    void fetchLiked();
   });
+
+  const changeSort = (field: number, order: number) => {
+    if (field === sortField() && order === sortOrder()) return;
+    nextPageToken = null;
+    setSortField(field);
+    setSortOrder(order);
+    setPosts([]);
+    setHasMore(true);
+    // Clear any token that belonged to the previous sort before the effect
+    // fetches the first page of the new one.
+    syncUrl(false);
+  };
 
   const loadMore = async () => {
     const u = user();
     const blogId = activeBlogId();
-    if (!u || !blogId || !hasMore() || loadingMore() || !nextPageToken) return;
-    setLoadingMore(true);
     const token = nextPageToken;
-    nextPageToken = null;
+    if (!u || !blogId || !hasMore() || loadingMore() || !token) return;
+    setLoadingMore(true);
     try {
-      const data = await listBlogActivity({
-        blog_id: blogId,
-        sort_field: sortField(),
-        order: sortOrder(),
-        post_types: [1, 2, 3, 4, 5, 6, 7],
-        activity_kinds: ["like"],
-        page: { page_size: 20, page_token: token },
+      const page = await fetchLikedPage({
+        blogId,
+        sortField: sortField(),
+        sortOrder: sortOrder(),
+        pageToken: token,
+        seen: seenIds,
+        seenTokens,
       });
-      const incoming = data.posts ?? [];
-      setPosts((prev) => [...prev, ...incoming]);
-      nextPageToken = data.page?.nextPageToken ?? null;
-      if (!nextPageToken) setHasMore(false);
-      syncUrl();
-    } catch {
-      nextPageToken = token;
-      syncUrl();
+      setPosts((prev) => [...prev, ...page.posts]);
+      nextPageToken = page.nextPageToken;
+      setHasMore(!page.exhausted);
+      syncUrl(true);
+    } catch (err: unknown) {
+      setError((err as Error)?.message || "Failed to load more liked posts");
     } finally {
       setLoadingMore(false);
     }
@@ -121,22 +159,15 @@ export default function LikedPosts() {
       <Title>Liked posts — bbdsmlr</Title>
       <PageHeader title="Liked posts" description="Posts you liked on BDSMLR." />
 
-
       <div class="mb-3 flex items-center gap-2">
         <SortDropdown
-          value={`${sortField()}-${sortOrder()}`}
+          value={serializeSort(sortField(), sortOrder())}
           onChange={(sf, so) => {
             trackEvent("sort-change", {
               surface: "liked",
               sort: sortOptionLabel(sf, so),
             });
-            setSortField(sf);
-            setSortOrder(so);
-            nextPageToken = null;
-            setPosts([]);
-            setHasMore(true);
-            fetchLiked();
-
+            changeSort(sf, so);
           }}
         />
         <ViewDropdown
