@@ -461,6 +461,9 @@ export default function Header(props: HeaderProps) {
                     <DropdownMenuItem onSelect={() => navigate(profileHref())}>
                       <User class="size-4" /> My blog
                     </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => navigate("/liked")}>
+                      <Bookmark class="size-4" /> Liked
+                    </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => navigate("/compose")}>
                       <PenSquare class="size-4" /> New post
                     </DropdownMenuItem>

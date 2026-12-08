@@ -33,6 +33,16 @@ export interface ChangelogDay {
  */
 export const changelog: ChangelogDay[] = [
   {
+    date: "2026-12-07",
+    changes: [
+      {
+        kind: "Added",
+        title: "Liked posts in the account menu",
+        body: "The account menu now has a Liked shortcut, matching the one in the sidebar.",
+      },
+    ],
+  },
+  {
     date: "2026-12-02",
     changes: [
       {
