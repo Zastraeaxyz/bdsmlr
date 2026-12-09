@@ -9,7 +9,7 @@ import { features } from "~/lib/features";
 import { countBucket, trackEvent } from "~/lib/analytics";
 import { getPostDetail, PostType, type Post } from "~/lib/api";
 import { getPostMediaUrls } from "~/lib/sanitize";
-import { htmlToText } from "~/lib/legacyHtml";
+import { htmlToText, imageUrl } from "~/lib/legacyHtml";
 import {
   LegacyError,
   createAudioPost,
@@ -19,6 +19,8 @@ import {
   createQuotePost,
   createTextPost,
   createVideoPost,
+  deleteLegacyDraft,
+  deleteLegacyQueueItem,
   getLegacyComposerToken,
   getLegacyDraftEditor,
   getLegacyQueueEditor,
@@ -35,6 +37,18 @@ import { cx } from "~/lib/cva";
 import { Alert, AlertDescription } from "~/components/ui/alert";
 import { Button } from "~/components/ui/button";
 import { Card } from "~/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogPortal,
+  AlertDialogTitle,
+} from "~/components/ui/alert-dialog";
+import { sheetDialogClass } from "~/lib/ui";
 import {
   TextField,
   TextFieldInput,
@@ -120,6 +134,7 @@ function postEditor(post: Post): LegacyEditablePost {
     title: post.title ?? "",
     body: post.content?.html ?? post.body ?? "",
     tags: post.tags ?? [],
+    media: getPostMediaUrls(post),
     earlier: "1",
   };
 }
@@ -157,6 +172,8 @@ export default function ComposePage() {
   const [error, setError] = createSignal("");
   const [success, setSuccess] = createSignal("");
   const [editor, setEditor] = createSignal<LegacyEditablePost | null>(null);
+  const [existingMedia, setExistingMedia] = createSignal<string[]>([]);
+  const [replaceOpen, setReplaceOpen] = createSignal(false);
   const [editLoading, setEditLoading] = createSignal(!!scope);
   const [editBlogName, setEditBlogName] = createSignal("");
 
@@ -197,6 +214,7 @@ export default function ComposePage() {
 
   const applyEditor = (value: LegacyEditablePost) => {
     setEditor(value);
+    setExistingMedia(value.media ?? []);
     setKind(normalizeType(value.type));
     setTitle(value.title);
     setContent(htmlToText(value.body));
@@ -208,6 +226,7 @@ export default function ComposePage() {
     const type = typeFromPost(post);
     const value = postEditor(post);
     setEditor(value);
+    setExistingMedia(value.media);
     setKind(type);
     setEditBlogName(post.blogName ?? "");
     setTags((post.tags ?? []).join(", "));
@@ -356,6 +375,78 @@ export default function ComposePage() {
       setBusy(false);
     }
   };
+
+  const replaceMedia = async () => {
+    const blogId = targetBlogId();
+    const currentScope = scope;
+    if (
+      !blogId ||
+      !editId ||
+      (currentScope !== "draft" && currentScope !== "queue") ||
+      uploads().length === 0 ||
+      busy()
+    ) {
+      return;
+    }
+    setReplaceOpen(false);
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    const tagList = parseTags(tags());
+    try {
+      const composer = await getLegacyComposerToken("photo");
+      for (const file of files()) {
+        await legacyUpload("photo", file, composer.token, blogId);
+      }
+      await createPhotoPost(
+        {
+          blogId,
+          tags: tagList,
+          title: title().trim(),
+          content: content(),
+        },
+        currentScope,
+        composer.token,
+      );
+      try {
+        if (currentScope === "draft") {
+          await deleteLegacyDraft(String(editId));
+        } else {
+          await deleteLegacyQueueItem(String(editId));
+        }
+      } catch {
+        setError(
+          "The new post was created, but the old draft could not be deleted. Remove it from the list.",
+        );
+        return;
+      }
+      trackEvent("post-edit", {
+        postType: kind(),
+        scope: currentScope,
+        tagCount: tagList.length,
+      });
+      navigate(currentScope === "draft" ? "/drafts" : "/queue");
+    } catch (err: unknown) {
+      const status = err instanceof LegacyError ? err.status : 0;
+      trackEvent("post-edit-failure", {
+        postType: kind(),
+        mode: "draft",
+        reason: status === 429 ? "rate-limited" : "error",
+      });
+      setError(
+        status === 429
+          ? "BDSMLR is rate limiting requests right now. This usually clears in a minute or two."
+          : (err as Error)?.message || "Could not replace the image",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const canReplaceMedia = () =>
+    (scope === "draft" || scope === "queue") &&
+    kind() === "photo" &&
+    existingMedia().length > 0;
 
   const fetchPreview = async () => {
     const value = url().trim();
@@ -641,8 +732,73 @@ export default function ComposePage() {
             </Show>
 
             <Show when={kind() === "photo" || kind() === "video" || kind() === "audio"}>
+              <Show when={existingMedia().length > 0}>
+                <div class="flex flex-col gap-2">
+                  <span class="text-sm font-medium">
+                    Current{" "}
+                    {kind() === "photo"
+                      ? existingMedia().length === 1
+                        ? "image"
+                        : "images"
+                      : kind() === "video"
+                        ? "video"
+                        : "audio"}
+                  </span>
+                  <ul
+                    class={cx(
+                      "m-0 grid list-none gap-2 p-0",
+                      kind() === "photo" ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-1",
+                    )}
+                  >
+                    <For each={existingMedia()}>
+                      {(media) => (
+                        <li class="min-w-0 rounded-lg border bg-card p-2">
+                          <Show
+                            when={kind() === "photo"}
+                            fallback={
+                              <Show
+                                when={kind() === "video"}
+                                fallback={
+                                  <audio
+                                    src={imageUrl(media)}
+                                    controls
+                                    preload="metadata"
+                                    class="w-full"
+                                  />
+                                }
+                              >
+                                <video
+                                  class="aspect-video w-full rounded-md bg-black object-contain"
+                                  src={imageUrl(media)}
+                                  controls
+                                  preload="metadata"
+                                  playsinline
+                                />
+                              </Show>
+                            }
+                          >
+                            <button
+                              type="button"
+                              class="block aspect-square w-full cursor-zoom-in overflow-hidden rounded-md bg-muted"
+                              onClick={() => setPreviewUrl(imageUrl(media))}
+                              aria-label="Enlarge image"
+                            >
+                              <img
+                                src={imageUrl(media)}
+                                alt=""
+                                loading="lazy"
+                                class="size-full object-cover"
+                              />
+                            </button>
+                          </Show>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </div>
+              </Show>
               <Show
-                when={!scope}
+                when={!scope || canReplaceMedia()}
                 fallback={
                   <p class="text-sm text-muted-foreground">
                     Media cannot be changed in this editor. You can edit the
@@ -652,11 +808,13 @@ export default function ComposePage() {
               >
                 <div class="flex flex-col gap-2">
                   <span class="text-sm font-medium">
-                    {kind() === "photo"
-                      ? "Images"
-                      : kind() === "video"
-                        ? "Video"
-                        : "Audio"}
+                    {scope
+                      ? "Replace images"
+                      : kind() === "photo"
+                        ? "Images"
+                        : kind() === "video"
+                          ? "Video"
+                          : "Audio"}
                   </span>
                   <div
                     class={cx(
@@ -689,7 +847,11 @@ export default function ComposePage() {
                       }}
                     />
                     <strong class="text-sm font-semibold text-foreground">
-                      {fileMultiple() ? "Choose images" : "Choose a file"}
+                      {scope
+                        ? "Choose new images"
+                        : fileMultiple()
+                          ? "Choose images"
+                          : "Choose a file"}
                     </strong>
                     <span class="text-xs text-muted-foreground">
                       or drag and drop {fileMultiple() ? "them" : "it"} here
@@ -787,6 +949,17 @@ export default function ComposePage() {
                     </For>
                   </ul>
                 </Show>
+                <Show when={scope}>
+                  <p class="text-xs leading-relaxed text-muted-foreground">
+                    Replacing creates a new{" "}
+                    {scope === "draft" ? "draft" : "queue post"} with these
+                    images, the description, and the tags, then deletes the old
+                    one.
+                    {scope === "queue"
+                      ? " The scheduled time resets to the queue's normal schedule."
+                      : ""}
+                  </p>
+                </Show>
               </Show>
               <TextField value={content()} onChange={setContent}>
                 <TextFieldLabel>Description (optional)</TextFieldLabel>
@@ -854,6 +1027,17 @@ export default function ComposePage() {
                   </>
                 }
               >
+                <Show when={canReplaceMedia() && uploads().length > 0}>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    class="h-11 w-full sm:h-9 sm:w-auto"
+                    onClick={() => setReplaceOpen(true)}
+                    disabled={busy()}
+                  >
+                    {busy() ? "Replacing…" : "Replace image"}
+                  </Button>
+                </Show>
                 <Button
                   type="button"
                   class="h-11 w-full sm:h-9 sm:w-auto"
@@ -916,6 +1100,40 @@ export default function ComposePage() {
             </section>
           </Show>
         </Show>
+
+        <AlertDialog
+          open={replaceOpen()}
+          onOpenChange={(open) => setReplaceOpen(open)}
+        >
+          <AlertDialogPortal>
+            <AlertDialogContent class={sheetDialogClass}>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  Replace the image on this {scope === "draft" ? "draft" : "queue post"}?
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  A new {scope === "draft" ? "draft" : "queue post"} is created
+                  with the new images, the description, and the tags. The old
+                  one is then deleted. This cannot be undone.
+                  {scope === "queue"
+                    ? " The scheduled time resets to the queue's normal schedule."
+                    : ""}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={busy()}>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  class="bg-destructive text-white hover:bg-destructive/90"
+                  disabled={busy()}
+                  onClick={() => void replaceMedia()}
+                >
+                  Replace
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialogPortal>
+        </AlertDialog>
+
         <LightBox url={previewUrl()} onClose={() => setPreviewUrl(null)} />
       </Page>
     </Show>

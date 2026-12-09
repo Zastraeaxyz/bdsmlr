@@ -92,6 +92,7 @@ describe("parseEditablePost", () => {
       title: "test draft",
       body: "<p>test draft from Better BDSMLR</p>",
       tags: ["test", "second"],
+      media: [],
       earlier: "1",
     });
   });
@@ -106,8 +107,27 @@ describe("parseEditablePost", () => {
       title: "",
       body: "<p>Hello draft my old friend</p>",
       tags: [],
+      media: ["https://ocdn012.bdsmlr.com/uploads/photos/2026/11/x.png"],
       earlier: "1",
     });
+  });
+
+  it("parses every image in a multi-image draft", () => {
+    const html = `
+      <div class="reblogimage">
+        <div class="reblogimage">
+          <img data-src="//cdn012.bdsmlr.com/a.png" />
+          <img src="https://ocdn012.bdsmlr.com/b.png" />
+          <img src="//cdn012.bdsmlr.com/a.png" />
+        </div>
+      </div>
+      <div class="type" data-type="image"></div>
+      <ul id="Tags"><li></li></ul>
+      <div class="blogID" data-blog="1"></div>`;
+    expect(parseEditablePost(html, "1")?.media).toEqual([
+      "//cdn012.bdsmlr.com/a.png",
+      "https://ocdn012.bdsmlr.com/b.png",
+    ]);
   });
 
   it("falls back to the requested draft id", () => {

@@ -1,3 +1,5 @@
+import { unwrapMediaUrl } from "./sanitize";
+
 export function decodeHtml(text: string): string {
   return text
     .replace(/&nbsp;/gi, " ")
@@ -25,8 +27,11 @@ export function stripHtml(html: string): string {
 
 export function imageUrl(value?: string): string {
   if (!value) return "";
-  if (/^https?:\/\//i.test(value)) return value;
-  return `https://bdsmlr.com${value.startsWith("/") ? "" : "/"}${value}`;
+  const url = decodeHtml(value.trim());
+  if (!url) return "";
+  if (url.startsWith("//")) return `https:${unwrapMediaUrl(url)}`;
+  if (/^https?:\/\//i.test(url)) return unwrapMediaUrl(url);
+  return `https://bdsmlr.com${url.startsWith("/") ? "" : "/"}${url}`;
 }
 
 export function parseTagLinks(html: string): string[] {

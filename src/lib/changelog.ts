@@ -33,6 +33,16 @@ export interface ChangelogDay {
  */
 export const changelog: ChangelogDay[] = [
   {
+    date: "2026-12-09",
+    changes: [
+      {
+        kind: "Fixed",
+        title: "Image drafts show their picture",
+        body: "Opening an image draft in the composer now shows the image, so you can check it before publishing. You can also replace the image on a draft or queue post, and the new post keeps your description and tags.",
+      },
+    ],
+  },
+  {
     date: "2026-12-07",
     changes: [
       {

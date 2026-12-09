@@ -1,4 +1,5 @@
 import {
+  decodeHtml,
   parseTagLinks,
   parseTagList,
   parseTextareaValue,
@@ -24,6 +25,7 @@ export interface LegacyEditablePost {
   title: string;
   body: string;
   tags: string[];
+  media: string[];
   earlier: string;
 }
 
@@ -77,6 +79,55 @@ function attribute(tag: string, name: string): string {
   return tag.match(new RegExp(`\\b${name}=["']([^"']*)["']`, "i"))?.[1] ?? "";
 }
 
+function tagSource(tag: string): string {
+  return (
+    tag.match(/\ssrc=["']([^"']+)["']/i)?.[1] ??
+    tag.match(/\sdata-src=["']([^"']+)["']/i)?.[1] ??
+    ""
+  );
+}
+
+/**
+ * Reads the media attached to a legacy draft or queue editor. Image drafts put
+ * their pictures in `.reblogimage`, while the drafts and queue lists use
+ * `.image_content`. Video and audio editors expose `src` on the media element
+ * or a nested `<source>`.
+ */
+export function parseEditorMedia(html: string): string[] {
+  const media: string[] = [];
+  const seen = new Set<string>();
+  const add = (value: string) => {
+    const url = decodeHtml(value).trim();
+    if (!url || url.startsWith("data:") || seen.has(url)) return;
+    seen.add(url);
+    media.push(url);
+  };
+
+  const reblogBlocks = [
+    ...html.matchAll(
+      /<div[^>]*class=["'][^"']*\breblogimage\b[^"']*["'][^>]*>([\s\S]*?)(?=<div[^>]*class=["'][^"']*\b(?:buttonsreblog|blogID|type)\b|$)/gi,
+    ),
+  ].map((match) => match[1]);
+  const imageBlocks =
+    reblogBlocks.length > 0
+      ? reblogBlocks
+      : [
+          ...html.matchAll(
+            /<div[^>]*class=["'][^"']*\bimage_content\b[^"']*["'][^>]*>([\s\S]*?)(?=<div[^>]*class=["'][^"']*\b(?:buttonsreblog|blogID|type)\b|<ul[^>]*id=["']Tags["']|$)/gi,
+          ),
+        ].map((match) => match[1]);
+
+  for (const block of imageBlocks) {
+    for (const tag of block.matchAll(/<img\b[^>]*>/gi)) add(tagSource(tag[0]));
+  }
+  for (const tag of html.matchAll(/<(?:video|audio)\b[^>]*>/gi)) {
+    add(tagSource(tag[0]));
+  }
+  for (const tag of html.matchAll(/<source\b[^>]*>/gi)) add(tagSource(tag[0]));
+
+  return media;
+}
+
 export function parseEditablePost(
   html: string,
   fallbackId = "",
@@ -115,6 +166,7 @@ export function parseEditablePost(
     ),
     body: parseTextareaValue(html, "editthis"),
     tags: parseTagList(tagsBlock).map((tag) => tag.replace(/^#/, "")),
+    media: parseEditorMedia(html),
     earlier: "1",
   };
 }
