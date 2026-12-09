@@ -36,9 +36,14 @@ export const changelog: ChangelogDay[] = [
     date: "2026-12-09",
     changes: [
       {
+        kind: "Improved",
+        title: "Add or remove images on a draft",
+        body: "The image draft editor now lets you remove an existing image or add new ones. Saving with image changes creates a new draft or queue post with your description and tags, then removes the old one.",
+      },
+      {
         kind: "Fixed",
         title: "Image drafts show their picture",
-        body: "Opening an image draft in the composer now shows the image, so you can check it before publishing. You can also replace the image on a draft or queue post, and the new post keeps your description and tags.",
+        body: "Opening an image draft in the composer now shows every image, so you can check it before publishing.",
       },
     ],
   },

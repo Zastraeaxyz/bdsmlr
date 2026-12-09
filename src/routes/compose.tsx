@@ -19,6 +19,7 @@ import {
   createQuotePost,
   createTextPost,
   createVideoPost,
+  copyLegacyPhoto,
   deleteLegacyDraft,
   deleteLegacyQueueItem,
   getLegacyComposerToken,
@@ -173,7 +174,8 @@ export default function ComposePage() {
   const [success, setSuccess] = createSignal("");
   const [editor, setEditor] = createSignal<LegacyEditablePost | null>(null);
   const [existingMedia, setExistingMedia] = createSignal<string[]>([]);
-  const [replaceOpen, setReplaceOpen] = createSignal(false);
+  const [originalMedia, setOriginalMedia] = createSignal<string[]>([]);
+  const [mediaConfirmOpen, setMediaConfirmOpen] = createSignal(false);
   const [editLoading, setEditLoading] = createSignal(!!scope);
   const [editBlogName, setEditBlogName] = createSignal("");
 
@@ -215,6 +217,7 @@ export default function ComposePage() {
   const applyEditor = (value: LegacyEditablePost) => {
     setEditor(value);
     setExistingMedia(value.media ?? []);
+    setOriginalMedia(value.media ?? []);
     setKind(normalizeType(value.type));
     setTitle(value.title);
     setContent(htmlToText(value.body));
@@ -227,6 +230,7 @@ export default function ComposePage() {
     const value = postEditor(post);
     setEditor(value);
     setExistingMedia(value.media);
+    setOriginalMedia(value.media);
     setKind(type);
     setEditBlogName(post.blogName ?? "");
     setTags((post.tags ?? []).join(", "));
@@ -280,7 +284,75 @@ export default function ComposePage() {
     }
     if (current === "quote") return !!title().trim();
     if (current === "link") return !!url().trim();
+    if (current === "photo" && canEditMedia()) {
+      return existingMedia().length + files().length > 0;
+    }
     return scope ? true : files().length > 0;
+  };
+
+  const canEditMedia = () =>
+    (scope === "draft" || scope === "queue") && kind() === "photo";
+
+  const mediaChanged = () => {
+    if (!canEditMedia()) return false;
+    const original = originalMedia();
+    const current = existingMedia();
+    if (current.length !== original.length) return true;
+    if (current.some((url, index) => url !== original[index])) return true;
+    return uploads().length > 0;
+  };
+
+  const removeExistingMedia = (index: number) => {
+    const media = existingMedia()[index];
+    if (!media) return;
+    if (previewUrl() === imageUrl(media)) setPreviewUrl(null);
+    setExistingMedia((previous) =>
+      previous.filter((_, position) => position !== index),
+    );
+  };
+
+  const saveEditedWithMedia = async (
+    current: LegacyEditablePost,
+    input: Parameters<typeof createPhotoPost>[0],
+  ) => {
+    const blogId = targetBlogId();
+    if (!blogId || (scope !== "draft" && scope !== "queue")) {
+      throw new Error("The editor is not ready yet");
+    }
+    const composer = await getLegacyComposerToken("photo");
+    for (const media of existingMedia()) {
+      await copyLegacyPhoto(
+        imageUrl(media),
+        composer.token,
+        blogId,
+        composer.csrf,
+      );
+    }
+    for (const file of files()) {
+      await legacyUpload("photo", file, composer.token, blogId);
+    }
+    await createPhotoPost(input, scope, composer.token);
+    const draftId = current.postId || String(editId);
+    try {
+      if (scope === "draft") {
+        await deleteLegacyDraft(draftId);
+      } else {
+        await deleteLegacyQueueItem(draftId);
+      }
+    } catch {
+      throw new LegacyError(
+        "The new post was created, but the old one could not be deleted. Remove it from the list.",
+        502,
+      );
+    }
+  };
+
+  const requestSave = () => {
+    if (mediaChanged()) {
+      setMediaConfirmOpen(true);
+      return;
+    }
+    void submit("live");
   };
 
   const submit = async (mode: LegacyPostMode) => {
@@ -305,6 +377,19 @@ export default function ComposePage() {
       if (scope) {
         const current = editor();
         if (!current) throw new Error("The editor is not ready yet");
+        if (mediaChanged()) {
+          await saveEditedWithMedia(current, input);
+          setSuccess(
+            scope === "draft" ? "Draft replaced." : "Queue post replaced.",
+          );
+          trackEvent("post-edit", {
+            postType: kind(),
+            scope,
+            tagCount: tagList.length,
+          });
+          navigate(scope === "draft" ? "/drafts" : "/queue");
+          return;
+        }
         await saveLegacyEditablePost(scope, current, kind(), input);
         setSuccess("Changes saved.");
         trackEvent("post-edit", {
@@ -375,78 +460,6 @@ export default function ComposePage() {
       setBusy(false);
     }
   };
-
-  const replaceMedia = async () => {
-    const blogId = targetBlogId();
-    const currentScope = scope;
-    if (
-      !blogId ||
-      !editId ||
-      (currentScope !== "draft" && currentScope !== "queue") ||
-      uploads().length === 0 ||
-      busy()
-    ) {
-      return;
-    }
-    setReplaceOpen(false);
-    setBusy(true);
-    setError("");
-    setSuccess("");
-    const tagList = parseTags(tags());
-    try {
-      const composer = await getLegacyComposerToken("photo");
-      for (const file of files()) {
-        await legacyUpload("photo", file, composer.token, blogId);
-      }
-      await createPhotoPost(
-        {
-          blogId,
-          tags: tagList,
-          title: title().trim(),
-          content: content(),
-        },
-        currentScope,
-        composer.token,
-      );
-      try {
-        if (currentScope === "draft") {
-          await deleteLegacyDraft(String(editId));
-        } else {
-          await deleteLegacyQueueItem(String(editId));
-        }
-      } catch {
-        setError(
-          "The new post was created, but the old draft could not be deleted. Remove it from the list.",
-        );
-        return;
-      }
-      trackEvent("post-edit", {
-        postType: kind(),
-        scope: currentScope,
-        tagCount: tagList.length,
-      });
-      navigate(currentScope === "draft" ? "/drafts" : "/queue");
-    } catch (err: unknown) {
-      const status = err instanceof LegacyError ? err.status : 0;
-      trackEvent("post-edit-failure", {
-        postType: kind(),
-        mode: "draft",
-        reason: status === 429 ? "rate-limited" : "error",
-      });
-      setError(
-        status === 429
-          ? "BDSMLR is rate limiting requests right now. This usually clears in a minute or two."
-          : (err as Error)?.message || "Could not replace the image",
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const canReplaceMedia = () =>
-    (scope === "draft" || scope === "queue") &&
-    kind() === "photo" &&
-    existingMedia().length > 0;
 
   const fetchPreview = async () => {
     const value = url().trim();
@@ -751,8 +764,8 @@ export default function ComposePage() {
                     )}
                   >
                     <For each={existingMedia()}>
-                      {(media) => (
-                        <li class="min-w-0 rounded-lg border bg-card p-2">
+                      {(media, index) => (
+                        <li class="relative min-w-0 rounded-lg border bg-card p-2">
                           <Show
                             when={kind() === "photo"}
                             fallback={
@@ -791,6 +804,18 @@ export default function ComposePage() {
                               />
                             </button>
                           </Show>
+                          <Show when={canEditMedia()}>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              class="absolute top-1.5 right-1.5 size-10 rounded-full border bg-background/80 backdrop-blur hover:bg-destructive hover:text-white"
+                              onClick={() => removeExistingMedia(index())}
+                              aria-label="Remove image"
+                            >
+                              <X class="size-3.5" />
+                            </Button>
+                          </Show>
                         </li>
                       )}
                     </For>
@@ -798,7 +823,7 @@ export default function ComposePage() {
                 </div>
               </Show>
               <Show
-                when={!scope || canReplaceMedia()}
+                when={!scope || canEditMedia()}
                 fallback={
                   <p class="text-sm text-muted-foreground">
                     Media cannot be changed in this editor. You can edit the
@@ -809,7 +834,7 @@ export default function ComposePage() {
                 <div class="flex flex-col gap-2">
                   <span class="text-sm font-medium">
                     {scope
-                      ? "Replace images"
+                      ? "Add images"
                       : kind() === "photo"
                         ? "Images"
                         : kind() === "video"
@@ -847,11 +872,7 @@ export default function ComposePage() {
                       }}
                     />
                     <strong class="text-sm font-semibold text-foreground">
-                      {scope
-                        ? "Choose new images"
-                        : fileMultiple()
-                          ? "Choose images"
-                          : "Choose a file"}
+                      {fileMultiple() ? "Choose images" : "Choose a file"}
                     </strong>
                     <span class="text-xs text-muted-foreground">
                       or drag and drop {fileMultiple() ? "them" : "it"} here
@@ -951,9 +972,9 @@ export default function ComposePage() {
                 </Show>
                 <Show when={scope}>
                   <p class="text-xs leading-relaxed text-muted-foreground">
-                    Replacing creates a new{" "}
-                    {scope === "draft" ? "draft" : "queue post"} with these
-                    images, the description, and the tags, then deletes the old
+                    Add or remove images freely. Saving with image changes
+                    creates a new {scope === "draft" ? "draft" : "queue post"}{" "}
+                    with the current description and tags, then deletes the old
                     one.
                     {scope === "queue"
                       ? " The scheduled time resets to the queue's normal schedule."
@@ -1027,24 +1048,19 @@ export default function ComposePage() {
                   </>
                 }
               >
-                <Show when={canReplaceMedia() && uploads().length > 0}>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    class="h-11 w-full sm:h-9 sm:w-auto"
-                    onClick={() => setReplaceOpen(true)}
-                    disabled={busy()}
-                  >
-                    {busy() ? "Replacing…" : "Replace image"}
-                  </Button>
-                </Show>
                 <Button
                   type="button"
                   class="h-11 w-full sm:h-9 sm:w-auto"
-                  onClick={() => submit("live")}
+                  onClick={requestSave}
                   disabled={!canSubmit() || busy()}
                 >
-                  {busy() ? "Saving…" : "Save changes"}
+                  {busy()
+                    ? "Saving…"
+                    : mediaChanged()
+                      ? scope === "draft"
+                        ? "Save new draft"
+                        : "Save new queue post"
+                      : "Save changes"}
                 </Button>
                 <Button
                   type="button"
@@ -1102,19 +1118,20 @@ export default function ComposePage() {
         </Show>
 
         <AlertDialog
-          open={replaceOpen()}
-          onOpenChange={(open) => setReplaceOpen(open)}
+          open={mediaConfirmOpen()}
+          onOpenChange={(open) => setMediaConfirmOpen(open)}
         >
           <AlertDialogPortal>
             <AlertDialogContent class={sheetDialogClass}>
               <AlertDialogHeader>
                 <AlertDialogTitle>
-                  Replace the image on this {scope === "draft" ? "draft" : "queue post"}?
+                  Save these image changes as a new{" "}
+                  {scope === "draft" ? "draft" : "queue post"}?
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   A new {scope === "draft" ? "draft" : "queue post"} is created
-                  with the new images, the description, and the tags. The old
-                  one is then deleted. This cannot be undone.
+                  with the current images, description, and tags. The old one is
+                  then deleted. This cannot be undone.
                   {scope === "queue"
                     ? " The scheduled time resets to the queue's normal schedule."
                     : ""}
@@ -1125,9 +1142,9 @@ export default function ComposePage() {
                 <AlertDialogAction
                   class="bg-destructive text-white hover:bg-destructive/90"
                   disabled={busy()}
-                  onClick={() => void replaceMedia()}
+                  onClick={() => void submit("live")}
                 >
-                  Replace
+                  Save
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

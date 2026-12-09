@@ -100,6 +100,28 @@ export async function legacyUpload(
   await legacyResponse(res);
 }
 
+/** Re-uploads an existing BDSMLR image into the legacy composer. */
+export async function copyLegacyPhoto(
+  url: string,
+  token: string,
+  blogId: number,
+  csrf?: string,
+): Promise<void> {
+  const res = await fetch("/api/legacy/photo-from-url", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url, token, blogId, csrf }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new LegacyError(
+      data?.error || "Could not copy an existing image",
+      res.status,
+    );
+  }
+}
+
 export async function getLinkPreview(url: string) {
   const res = await legacyRequest("/getlink", { url });
   return res.json() as Promise<{
