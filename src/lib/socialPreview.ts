@@ -18,7 +18,8 @@ export interface SocialPreview {
   title: string;
   description: string;
   url: string;
-  image: string;
+  /** Omitted for videos so Discord can use the video's own frame instead. */
+  image?: string;
   type: "website" | "profile" | "article" | "video.other";
   video?: SocialVideo;
 }
@@ -227,12 +228,12 @@ export async function postPreviewFromPost(
     const image =
       poster && (await isReachable(poster))
         ? absoluteUrl(poster, origin)
-        : `${origin}/og-default.png`;
+        : undefined;
     return {
       title,
       description,
       url,
-      image,
+      ...(image ? { image } : {}),
       type: "video.other",
       video: {
         url: videoItem.url,

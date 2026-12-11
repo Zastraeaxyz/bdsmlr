@@ -80,14 +80,14 @@ afterEach(() => {
 })
 
 describe('postPreviewFromPost video previews', () => {
-  it('turns a GIF with a live mp4 alternate into a video with the default frame', async () => {
+  it('turns a GIF with a live mp4 alternate into a video with no image', async () => {
     stubHead({ [GIF_MP4]: 200, [GIF_IMAGE]: 404 })
 
     const preview = await postPreviewFromPost(GIF_ORIGINAL_WITH_MP4_ALTERNATES, ORIGIN)
 
     expect(preview.type).toBe('video.other')
     expect(preview.video).toEqual({ url: GIF_MP4, type: 'video/mp4' })
-    expect(preview.image).toBe(`${ORIGIN}/og-default.png`)
+    expect(preview.image).toBeUndefined()
   })
 
   it('uses the poster image and known dimensions for a video', async () => {
@@ -105,22 +105,22 @@ describe('postPreviewFromPost video previews', () => {
     expect(preview.image).toBe(POSTER_URL)
   })
 
-  it('uses the default frame when a video has no poster', async () => {
+  it('omits the image when a video has no poster', async () => {
     stubHead({ [VIDEO_URL]: 200 })
 
     const preview = await postPreviewFromPost(videoWithoutPoster, ORIGIN)
 
     expect(preview.type).toBe('video.other')
-    expect(preview.image).toBe(`${ORIGIN}/og-default.png`)
+    expect(preview.image).toBeUndefined()
   })
 
-  it('falls back to the default frame when the poster is dead', async () => {
+  it('omits the image when the poster is dead', async () => {
     stubHead({ [VIDEO_URL]: 200, [POSTER_URL]: 404 })
 
     const preview = await postPreviewFromPost(videoWithPoster, ORIGIN)
 
     expect(preview.type).toBe('video.other')
-    expect(preview.image).toBe(`${ORIGIN}/og-default.png`)
+    expect(preview.image).toBeUndefined()
   })
 
   it('keeps the GIF image preview when the mp4 alternate is dead', async () => {

@@ -37,6 +37,11 @@ export const changelog: ChangelogDay[] = [
     changes: [
       {
         kind: "Improved",
+        title: "Video previews skip the static card image",
+        body: "Videos without a BDSMLR poster now leave the preview image out so Discord can use the video's own frame instead of the site's default card.",
+      },
+      {
+        kind: "Improved",
         title: "Videos play when shared in Discord",
         body: "Pasting a post link into Discord now shows an inline video player for video and GIF posts, with the post's poster as the preview frame when BDSMLR provides one. Image posts keep their image cards.",
       },

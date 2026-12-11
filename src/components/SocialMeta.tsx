@@ -31,8 +31,10 @@ export function SocialMeta(props: { meta?: SocialPreview | null }) {
       <meta property="og:title" content={props.meta!.title} />
       <meta property="og:description" content={props.meta!.description} />
       <meta property="og:url" content={props.meta!.url} />
-      <meta property="og:image" content={props.meta!.image} />
-      <meta property="og:image:alt" content={props.meta!.title} />
+      <Show when={props.meta!.image}>
+        <meta property="og:image" content={props.meta!.image!} />
+        <meta property="og:image:alt" content={props.meta!.title} />
+      </Show>
       <meta
         name="twitter:card"
         content={props.meta!.video ? "player" : "summary_large_image"}
@@ -61,7 +63,9 @@ export function SocialMeta(props: { meta?: SocialPreview | null }) {
       </Show>
       <meta name="twitter:title" content={props.meta!.title} />
       <meta name="twitter:description" content={props.meta!.description} />
-      <meta name="twitter:image" content={props.meta!.image} />
+      <Show when={props.meta!.image}>
+        <meta name="twitter:image" content={props.meta!.image!} />
+      </Show>
     </Show>
   );
 }
