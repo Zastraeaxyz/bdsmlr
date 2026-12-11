@@ -48,7 +48,7 @@ export interface PostCardProps {
   hiddenImageIdentities?: ReadonlySet<string>;
   onTagClick?: (tag: string) => void;
   onImageClick?: (url: string, postId: number) => void;
-  tagHref?: (tag: string) => string;
+  tagHref?: (tag: string, post: Post) => string;
 }
 
 export function PostCard(props: PostCardProps) {
@@ -98,9 +98,11 @@ export function PostCard(props: PostCardProps) {
     setShowComments(true);
   };
 
-  const handleTagClick = (tag: string) => {
+  const handleTagClick = (tag: string, event?: MouseEvent) => {
     trackEvent("tag-click", { surface: surface() });
-    props.onTagClick?.(tag);
+    if (!props.onTagClick) return;
+    event?.preventDefault();
+    props.onTagClick(tag);
   };
 
   const handlePermalink = () => {
@@ -238,16 +240,16 @@ export function PostCard(props: PostCardProps) {
           <For each={post.tags}>
             {(tag) => (
               <Show
-                when={props.onTagClick}
+                when={props.tagHref}
                 fallback={
-                  <Badge variant="secondary" class="font-normal">
-                    #{tag}
-                  </Badge>
-                }
-              >
-                <Show
-                  when={props.tagHref}
-                  fallback={
+                  <Show
+                    when={props.onTagClick}
+                    fallback={
+                      <Badge variant="secondary" class="font-normal">
+                        #{tag}
+                      </Badge>
+                    }
+                  >
                     <Button
                       type="button"
                       variant="secondary"
@@ -257,28 +259,27 @@ export function PostCard(props: PostCardProps) {
                     >
                       #{tag}
                     </Button>
-                  }
+                  </Show>
+                }
+              >
+                <A
+                  href={props.tagHref!(tag, post)}
+                  class="rounded-md bg-secondary px-2 py-1 text-xs text-secondary-foreground hover:bg-secondary/80"
+                  onClick={(event) => {
+                    if (
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey ||
+                      event.button !== 0
+                    ) {
+                      return;
+                    }
+                    handleTagClick(tag, event);
+                  }}
                 >
-                  <a
-                    href={props.tagHref!(tag)}
-                    class="rounded-md bg-secondary px-2 py-1 text-xs text-secondary-foreground hover:bg-secondary/80"
-                    onClick={(event) => {
-                      if (
-                        event.metaKey ||
-                        event.ctrlKey ||
-                        event.shiftKey ||
-                        event.altKey ||
-                        event.button !== 0
-                      ) {
-                        return;
-                      }
-                      event.preventDefault();
-                      handleTagClick(tag);
-                    }}
-                  >
-                    #{tag}
-                  </a>
-                </Show>
+                  #{tag}
+                </A>
               </Show>
             )}
           </For>

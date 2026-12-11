@@ -6,6 +6,7 @@ import { PostCard } from "./PostCard";
 export function PostFeed(props: {
   posts: Post[];
   onTagClick?: (tag: string) => void;
+  tagHref?: (tag: string, post: Post) => string;
   onImageClick?: (url: string, postId: number) => void;
   class?: string;
 }) {
@@ -16,6 +17,7 @@ export function PostFeed(props: {
           <PostCard
             post={post}
             onTagClick={props.onTagClick}
+            tagHref={props.tagHref}
             onImageClick={props.onImageClick}
           />
         )}

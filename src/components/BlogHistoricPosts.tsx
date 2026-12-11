@@ -1,6 +1,5 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { FeedErrorNotice } from "~/components/FeedErrorNotice";
-import { useNavigate } from "@solidjs/router";
 import {
   listBlogActivity,
   PostType,
@@ -37,7 +36,6 @@ export function BlogHistoricPosts(props: {
   blogName: string;
   createdAtUnix: number;
 }) {
-  const navigate = useNavigate();
   const [posts, setPosts] = createSignal<Post[]>([]);
   const [loading, setLoading] = createSignal(true);
   const [loadingMore, setLoadingMore] = createSignal(false);
@@ -173,9 +171,8 @@ export function BlogHistoricPosts(props: {
     }
   };
 
-  const openTag = (tag: string) => {
-    navigate(tagSearchHref(tag, props.blogName));
-  };
+  const tagHref = (tag: string, post: Post) =>
+    tagSearchHref(tag, post.blogName || props.blogName);
 
   return (
     <>
@@ -192,7 +189,7 @@ export function BlogHistoricPosts(props: {
         >
           <PostFeed
             posts={posts()}
-            onTagClick={openTag}
+            tagHref={tagHref}
             onImageClick={(url, postId) => gallery.open(url, postId)}
           />
         </Show>

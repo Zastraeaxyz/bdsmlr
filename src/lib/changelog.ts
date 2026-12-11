@@ -37,6 +37,11 @@ export const changelog: ChangelogDay[] = [
     changes: [
       {
         kind: "Fixed",
+        title: "Tags under post detail are links again",
+        body: "Posts in the More like this and More from this blog tabs now link their tags to that post's author page filtered by the tag, instead of doing nothing or running a site-wide search.",
+      },
+      {
+        kind: "Fixed",
         title: "GIF galleries use the live GIF",
         body: "Some multi-media GIF posts expose dead video alternates. Discord previews now use the live GIF instead of showing an empty gallery.",
       },

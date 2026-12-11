@@ -1,6 +1,5 @@
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { FeedErrorNotice } from "~/components/FeedErrorNotice";
-import { useNavigate } from "@solidjs/router";
 import { relatedPosts, type Post } from "~/lib/api";
 import { takeFreshPosts } from "~/lib/feedPagination";
 import { useAuth } from "~/lib/useAuth";
@@ -15,7 +14,6 @@ import { tagSearchHref } from "~/lib/tagLinks";
 const PAGE_SIZE = 6;
 
 export function RelatedPostsFeed(props: { postId: number }) {
-  const navigate = useNavigate();
   const { activeBlog } = useAuth();
   const [posts, setPosts] = createSignal<Post[]>([]);
   const [loading, setLoading] = createSignal(true);
@@ -125,9 +123,8 @@ export function RelatedPostsFeed(props: { postId: number }) {
     }
   };
 
-  const openTag = (tag: string) => {
-    navigate(tagSearchHref(tag));
-  };
+  const tagHref = (tag: string, post: Post) =>
+    tagSearchHref(tag, post.blogName);
 
   return (
     <>
@@ -144,7 +141,7 @@ export function RelatedPostsFeed(props: { postId: number }) {
         >
           <PostFeed
             posts={posts()}
-            onTagClick={openTag}
+            tagHref={tagHref}
             onImageClick={(url, postId) => gallery.open(url, postId)}
           />
         </Show>
