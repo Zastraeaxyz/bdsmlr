@@ -6,6 +6,13 @@ export function SocialMeta(props: { meta?: SocialPreview | null }) {
     <Show when={props.meta}>
       <meta name="description" content={props.meta!.description} />
       <link rel="canonical" href={props.meta!.url} />
+      <Show when={props.meta!.componentEmbedHref}>
+        <link
+          rel="discord:component-embed"
+          type="application/json"
+          href={props.meta!.componentEmbedHref!}
+        />
+      </Show>
       <meta property="og:site_name" content="Better BDSMLR" />
       <meta property="og:type" content={props.meta!.type} />
       <Show when={props.meta!.video}>

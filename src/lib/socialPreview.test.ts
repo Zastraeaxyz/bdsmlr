@@ -24,6 +24,8 @@ const VIDEO_URL =
   'https://ocdn012.bdsmlr.com/uploads/videos/2026/05/170839/bdsmlr-170839-clip.mp4?e=1'
 const POSTER_URL =
   'https://ocdn012.bdsmlr.com/uploads/videos/2026/05/170839/bdsmlr-170839-poster.jpg?e=1'
+const MULTI_VIDEO_URL =
+  'https://ocdn012.bdsmlr.com/uploads/videos/2026/05/170839/bdsmlr-170839-multi-1.mp4?e=1'
 
 function stubHead(statuses: Record<string, number>) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -71,6 +73,43 @@ const videoWithoutPoster: Post = {
         poster: null,
       },
     ],
+  },
+}
+
+const multiVideoPost: Post = {
+  id: 900000020,
+  blogName: 'Thecagestore',
+  type: 3,
+  mediaRepresentation: {
+    kind: 3,
+    items: Array.from({ length: 4 }, (_, index) => ({
+      kind: 2,
+      original: {
+        mimeType: 'video/mp4',
+        url:
+          index === 0
+            ? MULTI_VIDEO_URL
+            : `https://ocdn012.bdsmlr.com/uploads/videos/2026/05/170839/bdsmlr-170839-multi-${index + 1}.mp4?e=1`,
+      },
+      alternates: [],
+    })),
+  },
+}
+
+const twoImagePost: Post = {
+  id: 900000021,
+  blogName: 'Thecagestore',
+  type: 2,
+  mediaRepresentation: {
+    kind: 3,
+    items: [1, 2].map((index) => ({
+      kind: 1,
+      original: {
+        mimeType: 'image/jpeg',
+        url: `https://ocdn012.bdsmlr.com/uploads/photos/2026/05/170839/bdsmlr-170839-image-${index}.jpg?e=1`,
+      },
+      alternates: [],
+    })),
   },
 }
 
@@ -157,5 +196,35 @@ describe('postPreviewFromPost video previews', () => {
     expect(preview.type).toBe('article')
     expect(preview.video).toBeUndefined()
     expect(preview.image).toBe(`${ORIGIN}/og-default.png`)
+  })
+})
+
+describe('postPreviewFromPost galleries', () => {
+  it('links a component embed for a post with multiple videos', async () => {
+    stubHead({ [MULTI_VIDEO_URL]: 200 })
+
+    const preview = await postPreviewFromPost(multiVideoPost, ORIGIN)
+
+    expect(preview.type).toBe('video.other')
+    expect(preview.componentEmbedHref).toBe(
+      `${ORIGIN}/api/og/embed/900000020`,
+    )
+  })
+
+  it('links a component embed for a post with multiple images', async () => {
+    const preview = await postPreviewFromPost(twoImagePost, ORIGIN)
+
+    expect(preview.type).toBe('article')
+    expect(preview.componentEmbedHref).toBe(
+      `${ORIGIN}/api/og/embed/900000021`,
+    )
+  })
+
+  it('does not link a component embed for a single-media post', async () => {
+    stubHead({ [VIDEO_URL]: 200 })
+
+    const preview = await postPreviewFromPost(videoWithoutPoster, ORIGIN)
+
+    expect(preview.componentEmbedHref).toBeUndefined()
   })
 })

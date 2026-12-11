@@ -5,6 +5,7 @@ import {
 } from "./rssApi";
 import { getPostMediaItems, type PostMediaItem } from "./sanitize";
 import type { Post } from "./api";
+import { buildComponentEmbed } from "./socialGallery";
 import { RESERVED_TOP_LEVEL } from "./appRoutes";
 
 export interface SocialVideo {
@@ -22,6 +23,8 @@ export interface SocialPreview {
   image?: string;
   type: "website" | "profile" | "article" | "video.other";
   video?: SocialVideo;
+  /** Linked JSON for a Discord component embed when the post has multiple media items. */
+  componentEmbedHref?: string;
 }
 
 const SOCIAL_BOT =
@@ -218,6 +221,9 @@ export async function postPreviewFromPost(
     origin,
     `/${encodeURIComponent(blogName)}/post/${post.id}`,
   );
+  const embedHref = buildComponentEmbed(post, origin)
+    ? `${origin}/api/og/embed/${post.id}`
+    : undefined;
   const items = getPostMediaItems(post);
   const videoItem = items.find(
     (item) => item.type === "video" && videoType(item.url),
@@ -231,6 +237,7 @@ export async function postPreviewFromPost(
       description,
       url,
       ...(image ? { image } : {}),
+      ...(embedHref ? { componentEmbedHref: embedHref } : {}),
       type: "video.other",
       video: {
         url: videoItem.url,
@@ -252,6 +259,7 @@ export async function postPreviewFromPost(
     description,
     url,
     image: absoluteUrl(usable, origin),
+    ...(embedHref ? { componentEmbedHref: embedHref } : {}),
     type: "article",
   };
 }

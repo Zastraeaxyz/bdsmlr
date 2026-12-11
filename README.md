@@ -31,7 +31,7 @@ Better BDSMLR is an open source community project. The code is public at [github
 - **Compose posts**: The `/compose` page publishes text, quote, link, chat, image, video, and audio posts. Every type can also be saved as a draft or added to the queue.
 - **Queue**: `/queue` shows scheduled posts and lets you publish now, edit, delete, or reschedule them. Queue settings control pause, posting hours, interval, random order, and timezone.
 - **Post editing**: Your own posts get an Edit action that opens the composer with the existing title, body, tags, and link fields.
-- **Social previews**: Links shared in Discord and other social apps show a branded site card, profile cards with the blog avatar and description, post cards with the first image, and playable video previews for video and GIF posts.
+- **Social previews**: Links shared in Discord and other social apps show a branded site card, profile cards with the blog avatar and description, post cards with the first image, playable video previews for video and GIF posts, and galleries of up to 10 media items for multi-media posts.
 - **Discord community**: The landing page and avatar menu link to the official Discord invite.
 - **About the backend**: `/about` explains in plain language why the app needs a server, what happens to your login and cookies, and what the server does not store.
 - **Messages**: Open your BDSMLR inbox at `/messages` to read conversations, search threads, and send messages or images. Start a new conversation with recipient autocomplete, archive or clear conversations, block a sender, and see unread counts in the header.

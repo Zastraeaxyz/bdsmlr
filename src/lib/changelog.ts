@@ -37,6 +37,11 @@ export const changelog: ChangelogDay[] = [
     changes: [
       {
         kind: "Improved",
+        title: "Multiple media in Discord previews",
+        body: "Posts with more than one photo or video now show a gallery of up to 10 items in Discord link previews. Each video keeps its own preview frame and play controls.",
+      },
+      {
+        kind: "Improved",
         title: "Video previews skip the static card image",
         body: "Videos without a BDSMLR poster now leave the preview image out so Discord can use the video's own frame instead of the site's default card.",
       },
