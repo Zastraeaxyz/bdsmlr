@@ -147,21 +147,32 @@ function pickItemUrl(item: {
 export interface PostMediaCandidate {
   url: string
   type: MediaType
+  width?: number
+  height?: number
 }
 
 export interface PostMediaItem extends PostMediaCandidate {
   fallbacks: PostMediaCandidate[]
+  /** BDSMLR's still frame for a video item, when it provides one. */
+  poster?: string
 }
 
 function candidate(
   url: string | undefined,
   mimeType?: string | null,
+  width?: number | null,
+  height?: number | null,
 ): PostMediaCandidate | null {
   if (!url) return null
   let type = getMediaType(url)
   if (mimeType?.startsWith('video/')) type = 'video'
   else if (mimeType?.startsWith('image/')) type = 'image'
-  return { url, type }
+  return {
+    url,
+    type,
+    ...(typeof width === 'number' && width > 0 ? { width } : {}),
+    ...(typeof height === 'number' && height > 0 ? { height } : {}),
+  }
 }
 
 export function getPostMediaItems(post: { mediaRepresentation?: MediaRepresentation }): PostMediaItem[] {
@@ -171,9 +182,16 @@ export function getPostMediaItems(post: { mediaRepresentation?: MediaRepresentat
   const result: PostMediaItem[] = []
   for (const item of items) {
     const primaryUrl = pickItemUrl(item)
-    const original = candidate(item.original?.url, item.original?.mimeType)
+    const original = candidate(
+      item.original?.url,
+      item.original?.mimeType,
+      item.original?.width,
+      item.original?.height,
+    )
     const alternates = (item.alternates ?? [])
-      .map((alt) => candidate(alt.url, alt.mimeType))
+      .map((alt) =>
+        candidate(alt.url, alt.mimeType, alt.width, alt.height),
+      )
       .filter((alt): alt is PostMediaCandidate => !!alt)
     const primary =
       [original, ...alternates].find((entry) => entry?.url === primaryUrl) ??
@@ -187,7 +205,8 @@ export function getPostMediaItems(post: { mediaRepresentation?: MediaRepresentat
       seen.add(entry.url)
       fallbacks.push(entry)
     }
-    result.push({ ...primary, fallbacks })
+    const poster = item.poster?.url ?? item.preview?.url
+    result.push({ ...primary, fallbacks, ...(poster ? { poster } : {}) })
   }
 
   return result

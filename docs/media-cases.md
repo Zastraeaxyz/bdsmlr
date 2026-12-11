@@ -34,6 +34,7 @@ candidate, which covers dead mp4 alternates on GIF originals.
 | [868810857](https://bbdsmlr.vercel.app/Thecagestore/post/868810857) | Thecagestore | video (`<video>`) | `original` is a `.gif` with `mimeType: null`; the two `alternates` are live `video/mp4` URLs. GIFs may be served as `video/mp4`, so the mp4 alternate wins. | `GIF_ORIGINAL_WITH_MP4_ALTERNATES` |
 | [873244077](https://bbdsmlr.vercel.app/Thecagestore/post/873244077) | Thecagestore | image (`<img>`) | `original` is a `.webp` with `mimeType: null`; the two `alternates` are `video/mp4` **dead links**. The static-image original must win so the post still displays. | `WEBP_ORIGINAL_WITH_DEAD_MP4_ALTERNATES` |
 | [877023029](https://bdsmlr.zastraea.xyz/Thecagestore/post/877023029) | Thecagestore | image (`<img>`, GIF) | `original` is a live `.gif` with `mimeType: null`; the `video/mp4` alternate is a **dead link**. The video fails to load and the UI falls back to the GIF original. | `GIF_ORIGINAL_WITH_DEAD_MP4_ALTERNATES` |
+| [637481425](https://bdsmlr.zastraea.xyz/dirtymind88/post/637481425) | dirtymind88 | video (`<video>`), Discord player | `original` is a `.gif` with `mimeType: null` that now **404s**; the `video/mp4` alternate is live and there is no `poster`. The UI plays the mp4. Social previews advertise the mp4 and use `public/og-default.png` as the Discord frame. | `GIF_ORIGINAL_WITH_MP4_ALTERNATES` |
 
 ## Checking after a change
 

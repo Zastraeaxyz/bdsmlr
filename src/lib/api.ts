@@ -297,10 +297,20 @@ export interface PostContent {
   quoteSource?: string
 }
 
+export interface MediaAsset {
+  url?: string
+  mimeType?: string | null
+  width?: number | null
+  height?: number | null
+  durationMs?: number | null
+}
+
 export interface MediaRepresentationItem {
   kind?: number
-  original?: { url?: string; mimeType?: string | null }
-  alternates?: { url?: string; mimeType?: string | null }[]
+  original?: MediaAsset
+  alternates?: MediaAsset[]
+  poster?: MediaAsset | null
+  preview?: MediaAsset | null
 }
 
 export interface MediaRepresentation {

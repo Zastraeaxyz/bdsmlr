@@ -33,6 +33,16 @@ export interface ChangelogDay {
  */
 export const changelog: ChangelogDay[] = [
   {
+    date: "2026-12-11",
+    changes: [
+      {
+        kind: "Improved",
+        title: "Videos play when shared in Discord",
+        body: "Pasting a post link into Discord now shows an inline video player for video and GIF posts, with the post's poster as the preview frame when BDSMLR provides one. Image posts keep their image cards.",
+      },
+    ],
+  },
+  {
     date: "2026-12-09",
     changes: [
       {

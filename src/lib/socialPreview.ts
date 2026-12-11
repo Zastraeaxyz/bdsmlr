@@ -3,15 +3,24 @@ import {
   cachedResolveIdentifier,
   fetchPostDetail,
 } from "./rssApi";
-import { getPostMediaItems } from "./sanitize";
+import { getPostMediaItems, type PostMediaItem } from "./sanitize";
+import type { Post } from "./api";
 import { RESERVED_TOP_LEVEL } from "./appRoutes";
+
+export interface SocialVideo {
+  url: string;
+  type: "video/mp4" | "video/webm" | "video/quicktime";
+  width?: number;
+  height?: number;
+}
 
 export interface SocialPreview {
   title: string;
   description: string;
   url: string;
   image: string;
-  type: "website" | "profile" | "article";
+  type: "website" | "profile" | "article" | "video.other";
+  video?: SocialVideo;
 }
 
 const SOCIAL_BOT =
@@ -118,6 +127,137 @@ async function profilePreview(
   }
 }
 
+const DISCORD_VIDEO_TYPES: Record<string, SocialVideo["type"]> = {
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
+};
+
+function videoType(url: string): SocialVideo["type"] | null {
+  const ext = url.split("?")[0].split(".").pop()?.toLowerCase();
+  return ext ? (DISCORD_VIDEO_TYPES[ext] ?? null) : null;
+}
+
+/**
+ * Discord only builds a player when it can measure the file, and a broken
+ * media candidate should fall back instead of taking the whole preview down.
+ * A 4xx means the signed URL is gone; timeouts and 5xx are treated as live so a
+ * CDN hiccup does not drop a good preview.
+ */
+async function isReachable(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, {
+      method: "HEAD",
+      redirect: "follow",
+      signal: AbortSignal.timeout(2500),
+    });
+    if (res.status === 405 || res.status === 501) return true;
+    return res.status < 400 || res.status >= 500;
+  } catch {
+    return true;
+  }
+}
+
+function primaryImage(items: PostMediaItem[]): string | undefined {
+  return items.find((item) => item.type === "image")?.url;
+}
+
+function imageCandidate(
+  items: PostMediaItem[],
+): { url: string; fallback: boolean } | undefined {
+  const primary = primaryImage(items);
+  if (primary) return { url: primary, fallback: false };
+  for (const item of items) {
+    const fallback = item.fallbacks.find((entry) => entry.type === "image");
+    if (fallback) return { url: fallback.url, fallback: true };
+  }
+  return undefined;
+}
+
+export async function postPreviewFromPost(
+  post: Post,
+  origin: string,
+): Promise<SocialPreview> {
+  const blogName = post.blogName || "BDSMLR";
+  const bodyText = cleanText(
+    post.title ||
+      post.content?.title ||
+      post.content?.text ||
+      post.body ||
+      post.content?.html,
+  );
+  const tagLine = (post.tags ?? [])
+    .slice(0, 4)
+    .map((tag) => `#${tag}`)
+    .join(" ");
+  const isReblog = post.variant === 2 && !!post.originBlogName;
+  const customBody = /^originally posted by/i.test(bodyText) ? "" : bodyText;
+  const title = post.title
+    ? `${blogName}: ${truncate(cleanText(post.title), 80)}`
+    : isReblog
+      ? `Reblogged by @${blogName}`
+      : !bodyText && tagLine
+        ? `${blogName}: ${tagLine}`
+        : `${blogName} on Better BDSMLR`;
+
+  let description: string;
+  if (isReblog) {
+    description = `Reblogged from @${post.originBlogName}.`;
+    if (customBody) description += ` ${truncate(customBody, 140)}`;
+    if (tagLine) description += ` ${tagLine}`;
+  } else if (bodyText) {
+    description = truncate(bodyText, 220);
+  } else if (tagLine) {
+    description = `A post from @${blogName} on BDSMLR. ${tagLine}`;
+  } else {
+    description = `A post from @${blogName} on BDSMLR.`;
+  }
+
+  const url = canonical(
+    origin,
+    `/${encodeURIComponent(blogName)}/post/${post.id}`,
+  );
+  const items = getPostMediaItems(post);
+  const videoItem = items.find(
+    (item) => item.type === "video" && videoType(item.url),
+  );
+
+  if (videoItem && (await isReachable(videoItem.url))) {
+    const poster = videoItem.poster ?? primaryImage(items);
+    const image =
+      poster && (await isReachable(poster))
+        ? absoluteUrl(poster, origin)
+        : `${origin}/og-default.png`;
+    return {
+      title,
+      description,
+      url,
+      image,
+      type: "video.other",
+      video: {
+        url: videoItem.url,
+        type: videoType(videoItem.url)!,
+        ...(videoItem.width ? { width: videoItem.width } : {}),
+        ...(videoItem.height ? { height: videoItem.height } : {}),
+      },
+    };
+  }
+
+  const image = imageCandidate(items);
+  const usable =
+    image && (!image.fallback || (await isReachable(image.url)))
+      ? image.url
+      : undefined;
+
+  return {
+    title,
+    description,
+    url,
+    image: absoluteUrl(usable, origin),
+    type: "article",
+  };
+}
+
 async function postPreview(
   postId: number,
   origin: string,
@@ -126,57 +266,7 @@ async function postPreview(
     const data = await fetchPostDetail(postId);
     const post = data.post;
     if (!post) return null;
-
-    const blogName = post.blogName || "BDSMLR";
-    const bodyText = cleanText(
-      post.title ||
-        post.content?.title ||
-        post.content?.text ||
-        post.body ||
-        post.content?.html,
-    );
-    const tagLine = (post.tags ?? [])
-      .slice(0, 4)
-      .map((tag) => `#${tag}`)
-      .join(" ");
-    const isReblog = post.variant === 2 && !!post.originBlogName;
-    const customBody = /^originally posted by/i.test(bodyText) ? "" : bodyText;
-    const title = post.title
-      ? `${blogName}: ${truncate(cleanText(post.title), 80)}`
-      : isReblog
-        ? `Reblogged by @${blogName}`
-        : !bodyText && tagLine
-          ? `${blogName}: ${tagLine}`
-          : `${blogName} on Better BDSMLR`;
-    const media = getPostMediaItems(post).flatMap((item) => [
-      item,
-      ...item.fallbacks,
-    ]);
-    const image = media.find((entry) => entry.type === "image")?.url;
-
-    let description: string;
-    if (isReblog) {
-      description = `Reblogged from @${post.originBlogName}.`;
-      if (customBody) description += ` ${truncate(customBody, 140)}`;
-      if (tagLine) description += ` ${tagLine}`;
-    } else if (bodyText) {
-      description = truncate(bodyText, 220);
-    } else if (tagLine) {
-      description = `A post from @${blogName} on BDSMLR. ${tagLine}`;
-    } else {
-      description = `A post from @${blogName} on BDSMLR.`;
-    }
-
-    return {
-      title,
-      description,
-      url: canonical(
-        origin,
-        `/${encodeURIComponent(blogName)}/post/${post.id}`,
-      ),
-      image: absoluteUrl(image, origin),
-      type: "article",
-    };
+    return await postPreviewFromPost(post, origin);
   } catch {
     return null;
   }
