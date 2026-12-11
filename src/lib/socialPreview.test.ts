@@ -114,13 +114,13 @@ describe('postPreviewFromPost video previews', () => {
     expect(preview.image).toBeUndefined()
   })
 
-  it('omits the image when the poster is dead', async () => {
+  it('keeps the API poster without a separate liveness check', async () => {
     stubHead({ [VIDEO_URL]: 200, [POSTER_URL]: 404 })
 
     const preview = await postPreviewFromPost(videoWithPoster, ORIGIN)
 
     expect(preview.type).toBe('video.other')
-    expect(preview.image).toBeUndefined()
+    expect(preview.image).toBe(POSTER_URL)
   })
 
   it('keeps the GIF image preview when the mp4 alternate is dead', async () => {

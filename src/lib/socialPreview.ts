@@ -225,10 +225,7 @@ export async function postPreviewFromPost(
 
   if (videoItem && (await isReachable(videoItem.url))) {
     const poster = videoItem.poster ?? primaryImage(items);
-    const image =
-      poster && (await isReachable(poster))
-        ? absoluteUrl(poster, origin)
-        : undefined;
+    const image = poster ? absoluteUrl(poster, origin) : undefined;
     return {
       title,
       description,
