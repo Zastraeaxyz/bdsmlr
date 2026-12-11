@@ -27,7 +27,7 @@ export async function GET(event: APIEvent) {
     const data = await fetchPostDetail(postId)
     if (!data.post) return new Response("Not found", { status: 404 })
 
-    const embed = buildComponentEmbed(data.post, publicOrigin(event))
+    const embed = await buildComponentEmbed(data.post, publicOrigin(event))
     if (!embed) return new Response("Not found", { status: 404 })
 
     return new Response(embed.json, {
