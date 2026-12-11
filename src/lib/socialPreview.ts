@@ -5,7 +5,8 @@ import {
 } from "./rssApi";
 import { getPostMediaItems, type PostMediaItem } from "./sanitize";
 import type { Post } from "./api";
-import { buildComponentEmbed } from "./socialGallery";
+import { isReachable } from "./mediaReachability";
+import { hasGalleryCandidates } from "./socialGallery";
 import { RESERVED_TOP_LEVEL } from "./appRoutes";
 
 export interface SocialVideo {
@@ -145,23 +146,7 @@ function videoType(url: string): SocialVideo["type"] | null {
 /**
  * Discord only builds a player when it can measure the file, and a broken
  * media candidate should fall back instead of taking the whole preview down.
- * A 4xx means the signed URL is gone; timeouts and 5xx are treated as live so a
- * CDN hiccup does not drop a good preview.
  */
-async function isReachable(url: string): Promise<boolean> {
-  try {
-    const res = await fetch(url, {
-      method: "HEAD",
-      redirect: "follow",
-      signal: AbortSignal.timeout(2500),
-    });
-    if (res.status === 405 || res.status === 501) return true;
-    return res.status < 400 || res.status >= 500;
-  } catch {
-    return true;
-  }
-}
-
 function primaryImage(items: PostMediaItem[]): string | undefined {
   return items.find((item) => item.type === "image")?.url;
 }
@@ -221,7 +206,7 @@ export async function postPreviewFromPost(
     origin,
     `/${encodeURIComponent(blogName)}/post/${post.id}`,
   );
-  const embedHref = buildComponentEmbed(post, origin)
+  const embedHref = hasGalleryCandidates(post)
     ? `${origin}/api/og/embed/${post.id}`
     : undefined;
   const items = getPostMediaItems(post);

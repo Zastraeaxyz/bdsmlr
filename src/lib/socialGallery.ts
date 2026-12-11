@@ -1,5 +1,6 @@
 import type { Post } from "./api"
-import { getPostMediaItems } from "./sanitize"
+import { getPostMediaItems, type PostMediaItem } from "./sanitize"
+import { isReachable } from "./mediaReachability"
 
 export const MAX_GALLERY_ITEMS = 10
 export const MAX_COMPONENT_EMBED_BYTES = 2900
@@ -39,36 +40,79 @@ function extension(url: string): string | undefined {
   return ext || undefined
 }
 
+function isSupportedMedia(url: string, type: "image" | "video"): boolean {
+  if (!/^https?:\/\//i.test(url)) return false
+  if (url.length > 2048) return false
+  const ext = extension(url)
+  if (!ext) return false
+  return type === "video" ? VIDEO_EXTS.has(ext) : IMAGE_EXTS.has(ext)
+}
+
+function hasSupportedCandidate(item: PostMediaItem): boolean {
+  return [item, ...item.fallbacks].some((candidate) =>
+    isSupportedMedia(candidate.url, candidate.type),
+  )
+}
+
+/**
+ * A cheap synchronous check for the page render. The embed route performs the
+ * real liveness checks; the page only needs to know whether a gallery is worth
+ * linking.
+ */
+export function hasGalleryCandidates(post: Post): boolean {
+  return (
+    getPostMediaItems(post).filter(hasSupportedCandidate).length >= 2
+  )
+}
+
 function byteLength(value: string): number {
   return new TextEncoder().encode(value).length
 }
 
+type Reachable = (url: string) => Promise<boolean>
+
+async function liveCandidate(
+  item: PostMediaItem,
+  reachable: Reachable,
+): Promise<GalleryMedia | null> {
+  const candidates = [item, ...item.fallbacks]
+  for (let index = 0; index < candidates.length; index += 1) {
+    const candidate = candidates[index]
+    if (!isSupportedMedia(candidate.url, candidate.type)) continue
+
+    // Primary static images are normally live. Probe video primaries and
+    // fallbacks, where BDSMLR sometimes points at a dead mp4 alternate.
+    if (index === 0 && candidate.type === "image") {
+      return { url: candidate.url, type: "image" }
+    }
+    if (await reachable(candidate.url)) {
+      return { url: candidate.url, type: candidate.type }
+    }
+  }
+  return null
+}
+
 /**
- * Pick the primary URL for each BDSMLR media item, in order, and keep only
- * formats Discord's media gallery accepts. GIF posts already prefer their live
- * `video/mp4` alternate here, because `getPostMediaItems` does that selection.
+ * Pick a live URL for each media item, in order. GIF posts that expose a dead
+ * mp4 alternate fall back to the live GIF instead of producing an empty card.
  */
-export function galleryMediaFromPost(post: Post): GalleryMedia[] {
+export async function galleryMediaFromPost(
+  post: Post,
+  reachable: Reachable = isReachable,
+): Promise<GalleryMedia[]> {
+  const items = getPostMediaItems(post).slice(0, MAX_GALLERY_ITEMS)
+  const results = await Promise.all(
+    items.map((item) => liveCandidate(item, reachable)),
+  )
+
   const media: GalleryMedia[] = []
   const seen = new Set<string>()
-
-  for (const item of getPostMediaItems(post)) {
-    if (media.length >= MAX_GALLERY_ITEMS) break
-    if (!/^https?:\/\//i.test(item.url)) continue
-    if (item.url.length > 2048) continue
-
-    const ext = extension(item.url)
-    if (!ext) continue
-    const supported =
-      item.type === "video" ? VIDEO_EXTS.has(ext) : IMAGE_EXTS.has(ext)
-    if (!supported) continue
-
-    if (seen.has(item.url)) continue
-    seen.add(item.url)
-    media.push({ url: item.url, type: item.type })
+  for (const result of results) {
+    if (!result || seen.has(result.url)) continue
+    seen.add(result.url)
+    media.push(result)
   }
-
-  return media
+  return media.slice(0, MAX_GALLERY_ITEMS)
 }
 
 function buildPayload(
@@ -95,11 +139,12 @@ function buildPayload(
  * post has fewer than two usable items or even two items cannot fit under the
  * 3,000-byte payload limit.
  */
-export function buildComponentEmbed(
+export async function buildComponentEmbed(
   post: Post,
   origin: string,
-): ComponentEmbedResult | null {
-  const media = galleryMediaFromPost(post)
+  reachable: Reachable = isReachable,
+): Promise<ComponentEmbedResult | null> {
+  const media = await galleryMediaFromPost(post, reachable)
   if (media.length < 2) return null
 
   const blogName = post.blogName || "BDSMLR"

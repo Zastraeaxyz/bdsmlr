@@ -10,6 +10,8 @@ import { GIF_ORIGINAL_WITH_MP4_ALTERNATES } from '~/lib/mediaFixtures'
 
 const ORIGIN = 'https://bdsmlr.zastraea.xyz'
 
+const live = async () => true
+
 function mediaPost(
   id: number,
   items: Array<{
@@ -56,8 +58,8 @@ const mixedPost = mediaPost(3, [
 ])
 
 describe('galleryMediaFromPost', () => {
-  it('keeps every supported media item in order', () => {
-    expect(galleryMediaFromPost(videoPost)).toEqual(
+  it('keeps every supported media item in order', async () => {
+    expect(await galleryMediaFromPost(videoPost, live)).toEqual(
       Array.from({ length: 4 }, (_, index) => ({
         url: `https://cdn.test/video-${index}.mp4`,
         type: 'video',
@@ -65,19 +67,23 @@ describe('galleryMediaFromPost', () => {
     )
   })
 
-  it('caps a large post at ten items', () => {
-    expect(galleryMediaFromPost(imagePost)).toHaveLength(MAX_GALLERY_ITEMS)
+  it('caps a large post at ten items', async () => {
+    expect(await galleryMediaFromPost(imagePost, live)).toHaveLength(
+      MAX_GALLERY_ITEMS,
+    )
   })
 
-  it('handles mixed images and videos', () => {
-    expect(galleryMediaFromPost(mixedPost)).toEqual([
+  it('handles mixed images and videos', async () => {
+    expect(await galleryMediaFromPost(mixedPost, live)).toEqual([
       { url: 'https://cdn.test/one.jpg', type: 'image' },
       { url: 'https://cdn.test/two.mp4', type: 'video' },
     ])
   })
 
-  it('uses the mp4 alternate for a GIF post', () => {
-    expect(galleryMediaFromPost(GIF_ORIGINAL_WITH_MP4_ALTERNATES)).toEqual([
+  it('uses the mp4 alternate for a GIF post', async () => {
+    expect(
+      await galleryMediaFromPost(GIF_ORIGINAL_WITH_MP4_ALTERNATES, live),
+    ).toEqual([
       {
         url: 'https://ocdn012.bdsmlr.com/uploads/photos/2026/05/170839/bdsmlr-170839-nQ31xdXIZN.mp4?e=1&t=CCCC&cb=DDDD',
         type: 'video',
@@ -85,7 +91,31 @@ describe('galleryMediaFromPost', () => {
     ])
   })
 
-  it('skips unsupported formats and duplicate URLs', () => {
+  it('falls back to the live GIF when the mp4 alternate is dead', async () => {
+    const post = mediaPost(7, [
+      {
+        url: 'https://cdn.test/one.gif',
+      },
+      {
+        url: 'https://cdn.test/two.gif',
+      },
+    ])
+    post.mediaRepresentation!.items![0].alternates = [
+      { url: 'https://cdn.test/one.mp4', mimeType: 'video/mp4' },
+    ]
+    post.mediaRepresentation!.items![1].alternates = [
+      { url: 'https://cdn.test/two.mp4', mimeType: 'video/mp4' },
+    ]
+
+    const reachable = async (url: string) => !url.endsWith('.mp4')
+
+    expect(await galleryMediaFromPost(post, reachable)).toEqual([
+      { url: 'https://cdn.test/one.gif', type: 'image' },
+      { url: 'https://cdn.test/two.gif', type: 'image' },
+    ])
+  })
+
+  it('skips unsupported formats and duplicate URLs', async () => {
     const post = mediaPost(4, [
       { url: 'https://cdn.test/clip.avi', mimeType: 'video/x-msvideo' },
       { url: 'https://cdn.test/poster.bmp', mimeType: 'image/bmp' },
@@ -94,7 +124,7 @@ describe('galleryMediaFromPost', () => {
       { url: 'https://cdn.test/two.webp', mimeType: 'image/webp' },
     ])
 
-    expect(galleryMediaFromPost(post)).toEqual([
+    expect(await galleryMediaFromPost(post, live)).toEqual([
       { url: 'https://cdn.test/one.jpg', type: 'image' },
       { url: 'https://cdn.test/two.webp', type: 'image' },
     ])
@@ -102,15 +132,15 @@ describe('galleryMediaFromPost', () => {
 })
 
 describe('buildComponentEmbed', () => {
-  it('returns null for a single media item', () => {
+  it('returns null for a single media item', async () => {
     const post = mediaPost(5, [
       { url: 'https://cdn.test/one.jpg', mimeType: 'image/jpeg' },
     ])
-    expect(buildComponentEmbed(post, ORIGIN)).toBeNull()
+    expect(await buildComponentEmbed(post, ORIGIN, live)).toBeNull()
   })
 
-  it('builds a container with a text display and a media gallery', () => {
-    const embed = buildComponentEmbed(videoPost, ORIGIN)
+  it('builds a container with a text display and a media gallery', async () => {
+    const embed = await buildComponentEmbed(videoPost, ORIGIN, live)
 
     expect(embed).not.toBeNull()
     expect(embed!.payload.component.type).toBe(17)
@@ -136,7 +166,7 @@ describe('buildComponentEmbed', () => {
     )
   })
 
-  it('trims items until the payload fits under the byte limit', () => {
+  it('trims items until the payload fits under the byte limit', async () => {
     const longUrl = `https://cdn.test/${'a'.repeat(260)}.jpg`
     const post = mediaPost(
       6,
@@ -154,7 +184,7 @@ describe('buildComponentEmbed', () => {
       })),
     )
 
-    const embed = buildComponentEmbed(uniquePost, ORIGIN)
+    const embed = await buildComponentEmbed(uniquePost, ORIGIN, live)
 
     expect(embed).not.toBeNull()
     expect(embed!.media.length).toBeGreaterThanOrEqual(2)
@@ -162,16 +192,16 @@ describe('buildComponentEmbed', () => {
     expect(new TextEncoder().encode(embed!.json).length).toBeLessThanOrEqual(
       MAX_COMPONENT_EMBED_BYTES,
     )
-    expect(buildComponentEmbed(post, ORIGIN)).toBeNull()
+    expect(await buildComponentEmbed(post, ORIGIN, live)).toBeNull()
   })
 
-  it('labels a reblog', () => {
+  it('labels a reblog', async () => {
     const post: Post = {
       ...videoPost,
       variant: 2,
       originBlogName: 'originalblog',
     }
-    const embed = buildComponentEmbed(post, ORIGIN)
+    const embed = await buildComponentEmbed(post, ORIGIN, live)
     const text = embed!.payload.component.components[0]
     expect(text.type).toBe(10)
     if (text.type === 10) {

@@ -36,6 +36,11 @@ export const changelog: ChangelogDay[] = [
     date: "2026-12-11",
     changes: [
       {
+        kind: "Fixed",
+        title: "GIF galleries use the live GIF",
+        body: "Some multi-media GIF posts expose dead video alternates. Discord previews now use the live GIF instead of showing an empty gallery.",
+      },
+      {
         kind: "Improved",
         title: "Multiple media in Discord previews",
         body: "Posts with more than one photo or video now show a gallery of up to 10 items in Discord link previews. Each video keeps its own preview frame and play controls.",
