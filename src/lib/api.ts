@@ -292,6 +292,7 @@ export interface PostContent {
   html?: string
   text?: string
   title?: string
+  description?: string | null
   url?: string
   quoteText?: string
   quoteSource?: string

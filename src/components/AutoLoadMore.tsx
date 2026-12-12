@@ -14,6 +14,11 @@ interface AutoLoadMoreProps {
   root?: () => HTMLElement | null | undefined;
   /** Set false while the surface is still doing its initial load. */
   ready?: boolean;
+  /**
+   * Only load when the button is clicked. Use this while a filter hides every
+   * loaded post, so the page does not burn through blank pages on its own.
+   */
+  manual?: boolean;
 }
 
 interface Margin {
@@ -70,7 +75,8 @@ export function AutoLoadMore(props: AutoLoadMoreProps) {
     );
   };
 
-  const trigger = () => {
+  const trigger = (force = false) => {
+    if (props.manual && !force) return;
     if (requested || props.loading || props.ready === false) return;
     if (!isVisible()) return;
     requested = true;
@@ -82,7 +88,7 @@ export function AutoLoadMore(props: AutoLoadMoreProps) {
   // found nothing to load. The button stays as the fallback.
   const handleClick = () => {
     requested = false;
-    trigger();
+    trigger(true);
   };
 
   onMount(() => {
@@ -103,7 +109,7 @@ export function AutoLoadMore(props: AutoLoadMoreProps) {
   // never move it out of view, so IntersectionObserver does not fire again).
   // The check waits a frame so scroll restoration and layout settle first.
   createEffect(() => {
-    if (props.loading || props.ready === false) return;
+    if (props.manual || props.loading || props.ready === false) return;
     const wasRequested = requested;
     const previousHeight = requestedHeight;
     requested = false;

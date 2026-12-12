@@ -36,6 +36,7 @@ const faqs: FaqEntry[] = [
     question: "Why are some posts empty with no images and no text?",
     answer: [
       "That is also out of our control, and we cannot explain why it happens. Some posts just come back with no content at all.",
+      "A profile's feed settings now have a Hide empty posts option that keeps these posts out of the feed. If an entire page of the feed is empty posts, the feed says so and leaves the Load more button in place so you can keep looking by hand.",
       "You can click the BDSMLR logo on the post to open it on BDSMLR, and you will see it does not work there either.",
     ],
   },

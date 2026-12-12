@@ -131,6 +131,7 @@ export default function UserLayout(props: ParentProps) {
   const [loading, setLoading] = createSignal(true)
   const [error, setError] = createSignal('')
   const [hideRepeatingImages, setHideRepeatingImages] = createSignal(false)
+  const [hideEmptyPosts, setHideEmptyPosts] = createSignal(false)
   const [privateBlog, setPrivateBlog] = createSignal(false)
   const [v2session, setV2session] = createSignal<string | null>(null)
   const [followed, setFollowed] = createSignal(false)
@@ -671,6 +672,8 @@ export default function UserLayout(props: ParentProps) {
         <FeedSettingsProvider
           hideRepeatingImages={hideRepeatingImages}
           setHideRepeatingImages={setHideRepeatingImages}
+          hideEmptyPosts={hideEmptyPosts}
+          setHideEmptyPosts={setHideEmptyPosts}
         >
           {props.children}
         </FeedSettingsProvider>

@@ -68,6 +68,7 @@ import {
 } from "~/lib/searchHistory";
 import { freshPosts } from "~/lib/feedPagination";
 import { findRepeatingImageIdentities } from "~/lib/repeatingImages";
+import { filterEmptyPosts } from "~/lib/emptyPosts";
 import { pendingReblogsFor, prunePendingReblogs } from "~/lib/pendingReblogs";
 import { countBucket, trackEvent } from "~/lib/analytics";
 import { cx } from "~/lib/cva";
@@ -115,7 +116,12 @@ export default function UserFeed() {
   const [sortField, setSortField] = createSignal<number>(SortField.Date);
   const [sortOrder, setSortOrder] = createSignal<number>(SortOrder.Descending);
   const [view, setView] = createSignal<FeedView>(loadFeedView());
-  const { hideRepeatingImages, setHideRepeatingImages } = useFeedSettings();
+  const {
+    hideRepeatingImages,
+    setHideRepeatingImages,
+    hideEmptyPosts,
+    setHideEmptyPosts,
+  } = useFeedSettings();
   const historyKey = () => `bdsmlr:searchHistory:profile:${slug()}`;
   const [history, setHistory] = createSignal<string[]>([]);
 
@@ -125,6 +131,10 @@ export default function UserFeed() {
 
   const toggleHideRepeatingImages = () => {
     setHideRepeatingImages((prev) => !prev);
+  };
+
+  const toggleHideEmptyPosts = () => {
+    setHideEmptyPosts((prev) => !prev);
   };
 
   const blogScopePattern = (name: string) =>
@@ -145,14 +155,21 @@ export default function UserFeed() {
     runSearch(`blog:${name} `);
   };
 
+  const visiblePosts = createMemo(() =>
+    hideEmptyPosts() ? filterEmptyPosts(posts()) : posts(),
+  );
+
+  const allPostsHidden = () =>
+    hideEmptyPosts() && posts().length > 0 && visiblePosts().length === 0;
+
   const repeatingImageIdentities = createMemo(() =>
     hideRepeatingImages()
-      ? findRepeatingImageIdentities(posts())
+      ? findRepeatingImageIdentities(visiblePosts())
       : EMPTY_IMAGE_IDENTITIES,
   );
 
   const gallery = createMediaGallery({
-    posts: () => posts(),
+    posts: () => visiblePosts(),
     hiddenImageIdentities: () => repeatingImageIdentities(),
   });
 
@@ -736,6 +753,18 @@ export default function UserFeed() {
                         Hide repeating images
                       </CheckboxLabel>
                     </Checkbox>
+                    <Checkbox
+                      checked={hideEmptyPosts()}
+                      onChange={() => toggleHideEmptyPosts()}
+                      class="flex min-h-11 items-center gap-2 rounded-md px-1 hover:bg-accent"
+                      title="BDSMLR sometimes returns posts with no media and no text, only tags. This hides those empty posts from the feed."
+                    >
+                      <CheckboxInput />
+                      <CheckboxControl />
+                      <CheckboxLabel class="text-sm font-normal">
+                        Hide empty posts
+                      </CheckboxLabel>
+                    </Checkbox>
                   </div>
                 </PopoverContent>
               </PopoverPortal>
@@ -785,24 +814,56 @@ export default function UserFeed() {
             when={posts().length > 0}
             fallback={<EmptyState>{emptyMessage()}</EmptyState>}
           >
-            <div class={feedClass()}>
-              <For each={posts()}>
-                {(post) => (
-                  <PostCard
-                    post={post}
-                    hiddenImageIdentities={repeatingImageIdentities()}
-                    onTagClick={handleTagClick}
-                    tagHref={tagHref}
-                    onImageClick={(url, postId) => gallery.open(url, postId)}
-                  />
-                )}
-              </For>
-            </div>
+            <Show
+              when={visiblePosts().length > 0}
+              fallback={
+                <div class="mb-3">
+                  <div class="flex items-start gap-2.5 rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2.5 text-sm leading-relaxed text-amber-700 dark:text-amber-300">
+                    <AlertTriangle class="mt-0.5 size-4 shrink-0" />
+                    <div class="flex flex-col items-start gap-2">
+                      <p>
+                        BDSMLR returned no media and no text for{" "}
+                        {formatCount(posts().length)}{" "}
+                        {posts().length === 1 ? "post" : "posts"} so far, only
+                        tags. You turned on Hide empty posts, so they are
+                        hidden.
+                        {hasMore()
+                          ? " Load more below to keep looking for posts with content."
+                          : " There are no more pages to load."}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setHideEmptyPosts(false)}
+                      >
+                        Turn off Hide empty posts
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              }
+            >
+              <div class={feedClass()}>
+                <For each={visiblePosts()}>
+                  {(post) => (
+                    <PostCard
+                      post={post}
+                      hiddenImageIdentities={repeatingImageIdentities()}
+                      onTagClick={handleTagClick}
+                      tagHref={tagHref}
+                      onImageClick={(url, postId) => gallery.open(url, postId)}
+                    />
+                  )}
+                </For>
+              </div>
+            </Show>
           </Show>
         </Show>
 
         <Show when={hasMore() && posts().length > 0}>
           <AutoLoadMore
+            manual={allPostsHidden()}
             onLoad={() => {
               trackEvent("load-more", { surface: "profile" });
               void loadMore();

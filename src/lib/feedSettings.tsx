@@ -3,6 +3,8 @@ import { createContext, useContext, type ParentProps } from 'solid-js'
 interface FeedSettingsContextType {
   hideRepeatingImages: () => boolean
   setHideRepeatingImages: (value: boolean | ((prev: boolean) => boolean)) => void
+  hideEmptyPosts: () => boolean
+  setHideEmptyPosts: (value: boolean | ((prev: boolean) => boolean)) => void
 }
 
 const FeedSettingsContext = createContext<FeedSettingsContextType>()
@@ -10,6 +12,8 @@ const FeedSettingsContext = createContext<FeedSettingsContextType>()
 interface FeedSettingsProviderProps extends ParentProps {
   hideRepeatingImages: () => boolean
   setHideRepeatingImages: (value: boolean | ((prev: boolean) => boolean)) => void
+  hideEmptyPosts: () => boolean
+  setHideEmptyPosts: (value: boolean | ((prev: boolean) => boolean)) => void
 }
 
 export function FeedSettingsProvider(props: FeedSettingsProviderProps) {
@@ -18,6 +22,8 @@ export function FeedSettingsProvider(props: FeedSettingsProviderProps) {
       value={{
         hideRepeatingImages: props.hideRepeatingImages,
         setHideRepeatingImages: props.setHideRepeatingImages,
+        hideEmptyPosts: props.hideEmptyPosts,
+        setHideEmptyPosts: props.setHideEmptyPosts,
       }}
     >
       {props.children}

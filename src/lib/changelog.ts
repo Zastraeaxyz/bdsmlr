@@ -33,6 +33,16 @@ export interface ChangelogDay {
  */
 export const changelog: ChangelogDay[] = [
   {
+    date: "2026-12-12",
+    changes: [
+      {
+        kind: "Added",
+        title: "Hide posts with no media or text",
+        body: "Some BDSMLR posts come back with no media and no text, only tags, so they show up as blank cards. A new Hide empty posts option in a profile's feed settings hides them. When a whole page is empty posts, the feed explains why and keeps the Load more button so you can keep looking by hand.",
+      },
+    ],
+  },
+  {
     date: "2026-12-11",
     changes: [
       {
