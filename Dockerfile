@@ -1,4 +1,4 @@
-FROM node:22-alpine AS build
+FROM node:22-bookworm-slim AS build
 WORKDIR /app
 ARG VITE_BDSMLR_OUTAGE_BANNER
 ENV VITE_BDSMLR_OUTAGE_BANNER=$VITE_BDSMLR_OUTAGE_BANNER
@@ -8,7 +8,7 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build
 
-FROM node:22-alpine
+FROM node:22-bookworm-slim
 WORKDIR /app
 COPY --from=build /app/.output ./.output
 COPY --from=build /app/src/db/migrations ./src/db/migrations
