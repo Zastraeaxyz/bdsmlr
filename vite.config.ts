@@ -10,7 +10,10 @@ export default defineConfig({
     solidStart({ middleware: "src/middleware/index.ts" }),
     nitro({
       preset: process.env.VERCEL === "1" ? "vercel" : "node-server",
-      plugins: ["src/server/plugins/request-logger.ts"],
+      plugins: [
+        "src/server/plugins/request-logger.ts",
+        "src/server/plugins/upstream-metrics.ts",
+      ],
     }),
   ],
   resolve: {

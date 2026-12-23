@@ -11,6 +11,7 @@ RUN pnpm build
 FROM node:22-alpine
 WORKDIR /app
 COPY --from=build /app/.output ./.output
+COPY --from=build /app/src/db/migrations ./src/db/migrations
 RUN mkdir -p /app/downloads
 EXPOSE 3000
 CMD ["node", ".output/server/index.mjs"]

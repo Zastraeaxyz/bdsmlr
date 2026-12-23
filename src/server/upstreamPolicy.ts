@@ -13,6 +13,11 @@
  *     tell the user what is actually happening.
  */
 
+import type {
+  LatencyOutcome,
+  UpstreamSample,
+} from "./upstreamMetrics";
+
 export const RATE_LIMIT_CODE = "UPSTREAM_RATE_LIMITED";
 export const UNAVAILABLE_CODE = "UPSTREAM_UNAVAILABLE";
 export const NETWORK_CODE = "UPSTREAM_UNREACHABLE";
@@ -142,6 +147,18 @@ export function classifyUpstreamResponse(
   return null;
 }
 
+function outcomeForFailure(code: string): LatencyOutcome {
+  if (code === RATE_LIMIT_CODE) return "rate_limited";
+  if (code === UNAVAILABLE_CODE) return "unavailable";
+  return "network";
+}
+
+function outcomeForStatus(status: number): LatencyOutcome {
+  if (status >= 500) return "server_error";
+  if (status >= 400) return "client_error";
+  return "ok";
+}
+
 /**
  * Cache headers are only ever set from a successful response. Caching a 429 or
  * a 500 makes a short hiccup look like a broken blog for minutes or hours.
@@ -228,6 +245,7 @@ export interface GatewayOptions {
   maxConcurrent?: number;
   timeoutMs?: number;
   breakerMs?: number;
+  onSample?: (sample: UpstreamSample) => void;
 }
 
 interface CacheEntry {
@@ -244,6 +262,7 @@ export class UpstreamGateway {
   private readonly semaphore: Semaphore;
   private readonly timeoutMs: number;
   private readonly breakerMs: number;
+  private readonly onSample?: (sample: UpstreamSample) => void;
   private readonly inflight = new Map<string, Promise<UpstreamOutcome>>();
   private readonly cache = new Map<string, CacheEntry>();
   private blockedUntil = 0;
@@ -254,6 +273,7 @@ export class UpstreamGateway {
     this.semaphore = new Semaphore(options.maxConcurrent ?? 6);
     this.timeoutMs = options.timeoutMs ?? 25_000;
     this.breakerMs = options.breakerMs ?? 20_000;
+    this.onSample = options.onSample;
   }
 
   /** Current refusal, if BDSMLR (via Cloudflare) is still blocking us. */
@@ -322,7 +342,11 @@ export class UpstreamGateway {
     request: UpstreamRequest,
     read: boolean,
   ): Promise<UpstreamOutcome> {
+    const queueStartedAt = performance.now();
     await this.semaphore.acquire();
+    const startedAt = performance.now();
+    const queueMs = startedAt - queueStartedAt;
+    let outcome: LatencyOutcome = "network";
     try {
       const response = await fetch(
         `${this.origin}${request.pathname}${request.search}`,
@@ -341,11 +365,13 @@ export class UpstreamGateway {
       if (failure) {
         await response.body?.cancel().catch(() => {});
         this.noteFailure(failure, read);
+        outcome = outcomeForFailure(failure.code);
         return { failure };
       }
 
       const body = await response.arrayBuffer();
       if (read) this.clearFailure();
+      outcome = outcomeForStatus(response.status);
       return {
         status: response.status,
         statusText: response.statusText,
@@ -359,9 +385,21 @@ export class UpstreamGateway {
         retryAfterSeconds: 15,
         message: "Could not reach BDSMLR.",
       };
+      outcome = "network";
       return { failure };
     } finally {
       this.semaphore.release();
+      const durationMs = performance.now() - startedAt;
+      try {
+        this.onSample?.({
+          endpoint: request.pathname,
+          outcome,
+          durationMs,
+          queueMs,
+        });
+      } catch {
+        // Metrics must never break a proxied request.
+      }
     }
   }
 

@@ -98,11 +98,14 @@ describe("UpstreamGateway", () => {
     vi.unstubAllGlobals();
   });
 
-  function gateway() {
+  function gateway(
+    onSample?: ConstructorParameters<typeof UpstreamGateway>[0]["onSample"],
+  ) {
     return new UpstreamGateway({
       origin: "https://upstream.test",
       maxConcurrent: 2,
       breakerMs: 5000,
+      onSample,
     });
   }
 
@@ -170,5 +173,67 @@ describe("UpstreamGateway", () => {
     expect("failure" in first && first.failure.code).toBe(RATE_LIMIT_CODE);
     expect("failure" in second && second.failure.code).toBe(RATE_LIMIT_CODE);
     expect(subject.block()?.status).toBe(429);
+  });
+
+  it("reports a sample for each real upstream call only", async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ posts: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+    const samples: Array<{ endpoint: string; outcome: string }> = [];
+
+    const subject = gateway((sample) => samples.push(sample));
+    await subject.request(request("/v2/api/list-blog-activity"));
+    await subject.request(request("/v2/api/list-blog-activity"));
+
+    expect(samples).toHaveLength(1);
+    expect(samples[0]).toMatchObject({
+      endpoint: "/v2/api/list-blog-activity",
+      outcome: "ok",
+    });
+  });
+
+  it("classifies upstream outcomes for samples", async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({ error: "blog not found" }, 404),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const samples: Array<{ outcome: string }> = [];
+    await gateway((sample) => samples.push(sample)).request(
+      request("/v2/api/get-blog"),
+    );
+    expect(samples[0]?.outcome).toBe("client_error");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Just a moment...", { status: 429 })),
+    );
+    const limited: Array<{ outcome: string }> = [];
+    await gateway((sample) => limited.push(sample)).request(
+      request("/v2/api/list-blog-activity"),
+    );
+    expect(limited[0]?.outcome).toBe("rate_limited");
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    );
+    const offline: Array<{ outcome: string }> = [];
+    await gateway((sample) => offline.push(sample)).request(
+      request("/v2/api/list-blog-activity"),
+    );
+    expect(offline[0]?.outcome).toBe("network");
+  });
+
+  it("ignores errors thrown by the sample callback", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse({ posts: [] })),
+    );
+    const subject = gateway(() => {
+      throw new Error("metrics broke");
+    });
+    const outcome = await subject.request(request("/v2/api/list-blog-activity"));
+    expect("failure" in outcome).toBe(false);
   });
 });

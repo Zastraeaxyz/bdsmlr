@@ -12,7 +12,7 @@ export const HISTOGRAM_BOUNDS_MS = [
 ] as const;
 export const HISTOGRAM_BIN_COUNT = HISTOGRAM_BOUNDS_MS.length + 1;
 
-export type UpstreamOutcome =
+export type LatencyOutcome =
   | "ok"
   | "client_error"
   | "server_error"
@@ -20,7 +20,7 @@ export type UpstreamOutcome =
   | "unavailable"
   | "network";
 
-export const UPSTREAM_OUTCOMES: UpstreamOutcome[] = [
+export const UPSTREAM_OUTCOMES: LatencyOutcome[] = [
   "ok",
   "client_error",
   "server_error",
@@ -31,7 +31,7 @@ export const UPSTREAM_OUTCOMES: UpstreamOutcome[] = [
 
 export interface UpstreamSample {
   endpoint: string;
-  outcome: UpstreamOutcome;
+  outcome: LatencyOutcome;
   /** Time from starting the fetch until the response body is read. */
   durationMs: number;
   /** Time the request waited for a concurrency slot. */
@@ -41,7 +41,7 @@ export interface UpstreamSample {
 export interface LatencyRow {
   bucketStart: number;
   endpoint: string;
-  outcome: UpstreamOutcome;
+  outcome: LatencyOutcome;
   count: number;
   durationSumMs: number;
   durationMaxMs: number;
@@ -173,6 +173,22 @@ export class UpstreamMetricsAccumulator {
     const rows = [...this.rows.values()];
     this.rows = new Map();
     return rows;
+  }
+
+  /** Adds previously drained rows back, typically after a failed flush. */
+  merge(rows: LatencyRow[]): void {
+    for (const row of rows) {
+      const key = `${row.bucketStart}\u0000${row.endpoint}\u0000${row.outcome}`;
+      const existing = this.rows.get(key);
+      if (existing) {
+        addRowTotals(existing, row);
+      } else {
+        this.rows.set(key, {
+          ...row,
+          histogram: [...row.histogram],
+        });
+      }
+    }
   }
 
   get pendingCount(): number {

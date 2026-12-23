@@ -4,6 +4,7 @@ import {
   cacheControlFor,
   isUpstreamFailure,
 } from "~/server/upstreamPolicy";
+import { upstreamMetrics } from "~/server/upstreamMetrics";
 
 // Endpoints served as GET to the client (so the browser cache applies) but
 // POSTed to the upstream BDSMLR API, which only accepts POST bodies.
@@ -28,7 +29,10 @@ const GET_ENDPOINTS: Record<
   },
 };
 
-const gateway = new UpstreamGateway({ origin: "https://api-prod.bdsmlr.com" });
+const gateway = new UpstreamGateway({
+  origin: "https://api-prod.bdsmlr.com",
+  onSample: (sample) => upstreamMetrics.record(sample),
+});
 
 /** Headers that must not be copied from the browser request or the answer. */
 const SKIPPED_REQUEST_HEADERS = new Set([

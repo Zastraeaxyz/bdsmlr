@@ -1,0 +1,20 @@
+CREATE TABLE `upstream_latency_buckets` (
+	`bucket_start` integer NOT NULL,
+	`endpoint` text NOT NULL,
+	`outcome` text NOT NULL,
+	`count` integer DEFAULT 0 NOT NULL,
+	`duration_sum_ms` integer DEFAULT 0 NOT NULL,
+	`duration_max_ms` integer DEFAULT 0 NOT NULL,
+	`queue_sum_ms` integer DEFAULT 0 NOT NULL,
+	`queue_max_ms` integer DEFAULT 0 NOT NULL,
+	`le_50_ms` integer DEFAULT 0 NOT NULL,
+	`le_100_ms` integer DEFAULT 0 NOT NULL,
+	`le_250_ms` integer DEFAULT 0 NOT NULL,
+	`le_500_ms` integer DEFAULT 0 NOT NULL,
+	`le_1000_ms` integer DEFAULT 0 NOT NULL,
+	`le_2500_ms` integer DEFAULT 0 NOT NULL,
+	`le_5000_ms` integer DEFAULT 0 NOT NULL,
+	`le_10000_ms` integer DEFAULT 0 NOT NULL,
+	`over_10000_ms` integer DEFAULT 0 NOT NULL,
+	PRIMARY KEY(`bucket_start`, `endpoint`, `outcome`)
+);
