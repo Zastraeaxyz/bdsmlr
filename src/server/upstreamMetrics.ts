@@ -196,4 +196,13 @@ export class UpstreamMetricsAccumulator {
   }
 }
 
-export const upstreamMetrics = new UpstreamMetricsAccumulator();
+// Nitro bundles server plugins into a separate chunk from route handlers, so a
+// module-level singleton would exist twice in the same process. Keep one
+// accumulator on globalThis so all bundles record into the same queue.
+const globalMetrics = globalThis as typeof globalThis & {
+  __upstreamMetrics?: UpstreamMetricsAccumulator;
+};
+
+export const upstreamMetrics =
+  globalMetrics.__upstreamMetrics ??
+  (globalMetrics.__upstreamMetrics = new UpstreamMetricsAccumulator());
