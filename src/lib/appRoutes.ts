@@ -9,6 +9,8 @@ export const PROFILE_TABS = new Set([
 
 export const TRACKED_STATIC_PAGES = new Set([
   "/",
+  "/2026",
+  "/2026/you",
   "/about",
   "/blocked",
   "/blog-search",
@@ -26,6 +28,7 @@ export const TRACKED_STATIC_PAGES = new Set([
 ]);
 
 export const RESERVED_TOP_LEVEL = new Set([
+  "2026",
   "about",
   "activity",
   "api",

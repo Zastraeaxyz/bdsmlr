@@ -33,6 +33,16 @@ export interface ChangelogDay {
  */
 export const changelog: ChangelogDay[] = [
   {
+    date: "2026-12-29",
+    changes: [
+      {
+        kind: "Added",
+        title: "2026 in review",
+        body: "Open 2026 in review from the account menu for a look back at the year. It shows visitor numbers from Umami, the pages and blogs people opened, the busiest hour, what visitors did most, and your own posts, tags and posting rhythm on your active blog. Your personal recap is only visible to you.",
+      },
+    ],
+  },
+  {
     date: "2026-12-12",
     changes: [
       {

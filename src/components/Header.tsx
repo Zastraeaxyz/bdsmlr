@@ -17,6 +17,7 @@ import {
   Search,
   Settings,
   Shield,
+  Sparkles,
   User,
   Users,
   Wrench,
@@ -157,6 +158,7 @@ export default function Header(props: HeaderProps) {
   ];
 
   const accountNav = () => [
+    { href: "/2026/you", label: "Your 2026", icon: Sparkles },
     { href: "/activity", label: "Activity", icon: Activity, badge: activityUnreadCount() },
     { href: "/queue", label: "Queue", icon: ListChecks },
     { href: "/drafts", label: "Drafts", icon: FileText },
@@ -301,6 +303,14 @@ export default function Header(props: HeaderProps) {
                     <Button
                       variant="ghost"
                       class="h-11 w-full justify-start gap-3 px-3"
+                      onClick={() => backTo("/2026")}
+                    >
+                      <Sparkles class="size-4 text-muted-foreground" />
+                      2026 in review
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      class="h-11 w-full justify-start gap-3 px-3"
                       onClick={() => backTo("/about")}
                     >
                       About
@@ -442,6 +452,9 @@ export default function Header(props: HeaderProps) {
                     <>
                       <DropdownMenuItem onSelect={() => navigate("/home")}>
                         <Home class="size-4" /> Home
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => navigate("/2026")}>
+                        <Sparkles class="size-4" /> 2026 in review
                       </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => navigate("/about")}>
                         About

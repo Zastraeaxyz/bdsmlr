@@ -9,6 +9,8 @@ import {
 
 const STATIC_PAGES = [
   "/",
+  "/2026",
+  "/2026/you",
   "/about",
   "/blocked",
   "/blog-search",

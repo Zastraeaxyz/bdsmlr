@@ -7,6 +7,7 @@ Better BDSMLR is an open source community project. The code is public at [github
 ## Features
 
 - **Landing page** — The public home page at `/` explains the app, lists its features, and shows the social preview cards. Signed-in visitors see the following feed there and the URL updates to `/home`. Login is at `/login`, and the following feed is also at `/home`.
+- **2026 in review** — `/2026` shows the year in numbers from Umami: visits, countries, devices, systems, referrers, the busiest hour, the actions visitors took most, and the pages and blogs opened most. Signed-in visitors can open `/2026/you` for a private recap of their own blog's posts, tags, reblogs, best posts and posting rhythm.
 - **Login** — Authenticate with email/username and password. Includes a legal disclaimer and acknowledgement checkbox.
 - **Following feed** — See recent posts from blogs you follow, with sort and pagination
 - **RSS feeds**: Every profile has a feed at `/:username/rss`. Open it in a browser to turn reblogs, repeating-image removal, images-only, and app links on or off, then copy the finished URL into any feed reader. Feed readers still get plain XML, and private blog feeds warn you never to share their session token.
@@ -62,7 +63,7 @@ pnpm dev
 
 `pnpm dev` applies the SQLite migrations and then starts the Vite dev server on the port it prints. `pnpm test` runs the unit tests and `pnpm build` makes a production build.
 
-Optional settings: `DATABASE_PATH` moves the SQLite file, `RESOLVE_CACHE_TTL`, `BLOG_CACHE_TTL`, and `PAGE_TOKEN_TTL` tune the RSS and preview caches, and feature flags such as `VITE_FEATURE_LEGACY_ACCOUNT_SETTINGS` and `VITE_BDSMLR_OUTAGE_BANNER` are read at build time.
+Optional settings: `DATABASE_PATH` moves the SQLite file, `RESOLVE_CACHE_TTL`, `BLOG_CACHE_TTL`, and `PAGE_TOKEN_TTL` tune the RSS and preview caches, and feature flags such as `VITE_FEATURE_LEGACY_ACCOUNT_SETTINGS` and `VITE_BDSMLR_OUTAGE_BANNER` are read at build time. `UMAMI_API_KEY` lets `/2026` load site stats from Umami; `UMAMI_API_URL` and `UMAMI_WEBSITE_ID` override the default Umami server and website.
 
 ## Contributing
 

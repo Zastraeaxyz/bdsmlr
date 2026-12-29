@@ -103,6 +103,12 @@ export default function LandingPage() {
               Discord
             </a>
             <A
+              href="/2026"
+              class="hidden rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:inline-flex"
+            >
+              2026 in review
+            </A>
+            <A
               href="/about"
               class="hidden rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:inline-flex"
             >
