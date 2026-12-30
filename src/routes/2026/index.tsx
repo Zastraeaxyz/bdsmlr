@@ -77,6 +77,22 @@ function hasTraffic(site: SiteYearReview): boolean {
   return site.monthly.some((month) => month.pageviews > 0);
 }
 
+const HIDDEN_VISITED_BLOGS = new Set(["zastraeachastity"]);
+
+function visibleBlogs(site: SiteYearReview) {
+  return site.blogs.filter(
+    (blog) => !HIDDEN_VISITED_BLOGS.has(blog.label.toLowerCase()),
+  );
+}
+
+function scrollSummary(site: SiteYearReview): string {
+  const pages = formatNumber(site.scroll.pages);
+  const kilometers = formatNumber(site.scroll.kilometers);
+  const miles = formatNumber(site.scroll.miles);
+  const metres = site.scroll.metersPerPage.toFixed(1);
+  return `Visitors loaded more posts ${pages} times. At 20 posts per page, that is about ${kilometers} kilometres, or ${miles} miles, of feed scrolled. It assumes an average feed page is about ${metres} metres long.`;
+}
+
 function currentPartialMonth(): number | null {
   const now = new Date();
   if (now.getUTCFullYear() !== YEAR_REVIEW_YEAR) return null;
@@ -115,18 +131,6 @@ function trafficTitle(site: SiteYearReview): string {
   const partial = currentPartialMonth();
   const suffix = partial === best.month ? " so far" : "";
   return `${YEAR_REVIEW_MONTHS[best.month]} was the busiest month${suffix}`;
-}
-
-function eventLead(site: SiteYearReview): string {
-  const totals = site.eventTotals;
-  if (totals.total > 0) {
-    const kinds =
-      totals.unique > 0
-        ? ` across ${pluralize(totals.unique, "event type")}`
-        : "";
-    return `${formatNumber(totals.total)} actions were recorded${kinds} this year.`;
-  }
-  return "The actions visitors took this year.";
 }
 
 function Hero(props: {
@@ -233,31 +237,46 @@ function Hero(props: {
 function SiteSections(props: { site: SiteYearReview }) {
   return (
     <>
-      <YearSection tone="b" ariaLabelledBy="what-visitors-did">
-        <h2 id="what-visitors-did" class="year-title">
-          What visitors did
-        </h2>
-        <p class="year-lead">{eventLead(props.site)}</p>
-        <Show when={props.site.events.length > 0}>
-          <ol class="year-rank">
-            <For each={props.site.events}>
-              {(event, index) => (
-                <li>
-                  <b>{index() + 1}</b>
-                  <span class="year-rank-tag">{event.label}</span>
-                  <span class="year-rank-count">
-                    {formatNumber(event.count)}
-                  </span>
-                </li>
-              )}
-            </For>
-          </ol>
-        </Show>
-        <p class="year-sub">
-          Search terms are not stored, so searches appear as a count without
-          the words.
-        </p>
-      </YearSection>
+      <Show
+        when={
+          props.site.scroll.pages > 0 ||
+          props.site.eventStories.length > 0
+        }
+      >
+        <YearSection tone="b" ariaLabelledBy="what-visitors-did">
+          <h2 id="what-visitors-did" class="year-title">
+            What visitors did
+          </h2>
+          <p class="year-lead">
+            From scrolling to searching, here is what visitors did most this
+            year.
+          </p>
+          <Show when={props.site.scroll.pages > 0}>
+            <div class="year-scroll">
+              <p class="year-kicker">The scrolling</p>
+              <p class="year-scroll-value">
+                About {formatNumber(props.site.scroll.miles)} miles
+              </p>
+              <p class="year-scroll-label">of feed scrolled</p>
+              <p class="year-scroll-note">{scrollSummary(props.site)}</p>
+            </div>
+          </Show>
+          <Show when={props.site.eventStories.length > 0}>
+            <div class="year-best">
+              <For each={props.site.eventStories}>
+                {(story) => (
+                  <div class="year-best-item">
+                    <div class="year-best-value">
+                      {formatNumber(story.value)}
+                    </div>
+                    <div class="year-best-label">{story.label}</div>
+                  </div>
+                )}
+              </For>
+            </div>
+          </Show>
+        </YearSection>
+      </Show>
 
       <Show when={props.site.activity.busiest}>
         <YearSection tone="light" ariaLabelledBy="busiest-hour">
@@ -374,22 +393,6 @@ function SiteSections(props: { site: SiteYearReview }) {
             </Show>
           </div>
         </div>
-        <Show when={props.site.referrers.length > 0}>
-          <h3 class="year-subtitle year-gap">Where visitors came from</h3>
-          <p class="year-sub">Domains that referred visitors this year.</p>
-          <div class="year-cols">
-            <For each={props.site.referrers}>
-              {(referrer) => (
-                <div>
-                  <h4 class="year-col-title">{referrer.label}</h4>
-                  <p class="year-col-text">
-                    {pluralize(referrer.count, "visitor")}
-                  </p>
-                </div>
-              )}
-            </For>
-          </div>
-        </Show>
       </YearSection>
 
       <YearSection tone="a" ariaLabelledBy="traffic-through-the-year">
@@ -437,72 +440,31 @@ function SiteSections(props: { site: SiteYearReview }) {
         </Show>
       </YearSection>
 
-      <Show
-        when={
-          props.site.pages.length > 0 || props.site.blogs.length > 0
-        }
-      >
+      <Show when={visibleBlogs(props.site).length > 0}>
         <YearSection tone="light" ariaLabelledBy="where-people-went">
           <h2 id="where-people-went" class="year-title">
             Where people went
           </h2>
-          <p class="year-lead">The pages and blogs opened most this year.</p>
-          <div class="year-two wide-left year-gap">
-            <div>
-              <h3 class="year-subtitle">Pages</h3>
-              <Show
-                when={props.site.pages.length > 0}
-                fallback={
-                  <p class="year-col-text">
-                    There is no page breakdown for this period.
-                  </p>
-                }
-              >
-                <ol class="year-rank">
-                  <For each={props.site.pages}>
-                    {(page, index) => (
-                      <li>
-                        <b>{index() + 1}</b>
-                        <span class="year-rank-tag">{page.label}</span>
-                        <span class="year-rank-count">
-                          {formatNumber(page.count)}
-                        </span>
-                      </li>
-                    )}
-                  </For>
-                </ol>
-              </Show>
-            </div>
-            <div>
-              <h3 class="year-subtitle">Blogs</h3>
-              <Show
-                when={props.site.blogs.length > 0}
-                fallback={
-                  <p class="year-col-text">
-                    No profile pages made the top pages this year.
-                  </p>
-                }
-              >
-                <ol class="year-rank">
-                  <For each={props.site.blogs}>
-                    {(blog, index) => (
-                      <li>
-                        <b>{index() + 1}</b>
-                        <A
-                          href={`/${encodeURIComponent(blog.label)}`}
-                          class="year-rank-tag"
-                        >
-                          {blog.label}
-                        </A>
-                        <span class="year-rank-count">
-                          {formatNumber(blog.count)}
-                        </span>
-                      </li>
-                    )}
-                  </For>
-                </ol>
-              </Show>
-            </div>
+          <p class="year-lead">The blogs opened most this year.</p>
+          <div class="max-w-3xl">
+            <ol class="year-rank">
+              <For each={visibleBlogs(props.site)}>
+                {(blog, index) => (
+                  <li>
+                    <b>{index() + 1}</b>
+                    <A
+                      href={`/${encodeURIComponent(blog.label)}`}
+                      class="year-rank-tag"
+                    >
+                      {blog.label}
+                    </A>
+                    <span class="year-rank-count">
+                      {formatNumber(blog.count)}
+                    </span>
+                  </li>
+                )}
+              </For>
+            </ol>
           </div>
         </YearSection>
       </Show>
@@ -605,12 +567,17 @@ function HowNumbersAreMade(props: { site: SiteYearReview | null }) {
           )}
         </Show>
         <li>
-          Countries, devices, systems and referrers are shares of the visitors
-          counted. Percentages may not add up to 100 because of rounding.
+          Countries, devices and systems are shares of the visitors counted.
+          Percentages may not add up to 100 because of rounding.
         </li>
         <li>
-          Actions come from the app's analytics events. Search terms, post content
-          and account identities are not recorded.
+          The miles scrolled is a rough estimate. It assumes an average feed
+          page of 20 posts is about{" "}
+          {props.site?.scroll.metersPerPage.toFixed(1) ?? "2.8"} metres long.
+        </li>
+        <li>
+          Actions come from the app's analytics events. Search terms, post
+          content and account identities are not recorded.
         </li>
         <li>
           Your 2026 is calculated in your browser from your own blog and is not
@@ -687,7 +654,7 @@ export default function Year2026Page() {
       <Title>Better BDSMLR 2026</Title>
       <Meta
         name="description"
-        content="Better BDSMLR in 2026: visitor numbers, the pages and blogs people opened, the busiest hour, and your own year in review."
+        content="Better BDSMLR in 2026: visitor numbers, the blogs people opened, the busiest hour, what visitors did, and your own year in review."
       />
       <Hero
         site={site()}

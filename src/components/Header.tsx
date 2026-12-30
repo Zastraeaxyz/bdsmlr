@@ -158,6 +158,7 @@ export default function Header(props: HeaderProps) {
   ];
 
   const accountNav = () => [
+    { href: "/2026", label: "Wrapped", icon: Sparkles },
     { href: "/2026/you", label: "Your 2026", icon: Sparkles },
     { href: "/activity", label: "Activity", icon: Activity, badge: activityUnreadCount() },
     { href: "/queue", label: "Queue", icon: ListChecks },

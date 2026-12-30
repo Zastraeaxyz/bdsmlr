@@ -56,6 +56,75 @@ export interface SiteEventItem {
   count: number;
 }
 
+export interface SiteEventStory {
+  key: string;
+  value: number;
+  label: string;
+}
+
+export interface ScrollEstimate {
+  /** Number of times visitors loaded more posts. */
+  pages: number;
+  metersPerPage: number;
+  kilometers: number;
+  miles: number;
+}
+
+/**
+ * Rough estimate used for the year in review. Assumes a feed page of 20 posts
+ * is about 520 CSS pixels per post at the browser's standard 96 pixels per
+ * inch. This is meant to give a sense of scale, not an exact measurement.
+ */
+export const FEED_POSTS_PER_PAGE = 20;
+export const ESTIMATED_POST_HEIGHT_PX = 520;
+export const CSS_PIXELS_PER_INCH = 96;
+
+export function estimateFeedScroll(pages: number): ScrollEstimate {
+  const safePages = Number.isFinite(pages) && pages > 0 ? pages : 0;
+  const metersPerPage =
+    ((FEED_POSTS_PER_PAGE * ESTIMATED_POST_HEIGHT_PX) / CSS_PIXELS_PER_INCH) *
+    0.0254;
+  const meters = safePages * metersPerPage;
+  const kilometers = meters / 1000;
+  const miles = meters / 1609.344;
+  return { pages: safePages, metersPerPage, kilometers, miles };
+}
+
+const EVENT_STORY_DEFINITIONS: Array<{ name: string; label: string }> = [
+  { name: "media-open", label: "photos and videos opened full screen" },
+  { name: "search", label: "searches started" },
+  { name: "profile-tab", label: "profile tabs explored" },
+  { name: "outbound-bdsmlr", label: "trips to BDSMLR" },
+  { name: "reblog", label: "reblogs shared" },
+  { name: "age-gate-accept", label: "visitors confirmed their age" },
+  { name: "tag-click", label: "tags clicked" },
+  { name: "rss-open", label: "RSS feeds opened" },
+  { name: "compose-submit", label: "posts published or saved" },
+  { name: "message-send", label: "messages sent" },
+];
+
+export function pickEventStories(
+  events: Array<{ name: string; count: number }>,
+  limit = 6,
+): SiteEventStory[] {
+  const counts = new Map<string, number>();
+  for (const event of events) {
+    counts.set(event.name, (counts.get(event.name) ?? 0) + event.count);
+  }
+  const stories: SiteEventStory[] = [];
+  for (const definition of EVENT_STORY_DEFINITIONS) {
+    if (stories.length >= limit) break;
+    const value = counts.get(definition.name) ?? 0;
+    if (value <= 0) continue;
+    stories.push({
+      key: definition.name,
+      value,
+      label: definition.label,
+    });
+  }
+  return stories;
+}
+
 export interface SiteMonthItem {
   month: number;
   pageviews: number;
@@ -91,15 +160,11 @@ export interface SiteYearReview {
   countries: SiteCountryItem[];
   countryCount: number;
   systems: SiteShareItem[];
-  referrers: SiteShareItem[];
   pages: SitePageItem[];
   blogs: SiteShareItem[];
   events: SiteEventItem[];
-  eventTotals: {
-    total: number;
-    unique: number;
-    visitors: number;
-  };
+  eventStories: SiteEventStory[];
+  scroll: ScrollEstimate;
   monthly: SiteMonthItem[];
   bestMonth: SiteMonthItem | null;
   activity: {
@@ -120,9 +185,7 @@ export interface SiteYearReviewInput {
   countries?: unknown;
   devices?: unknown;
   systems?: unknown;
-  referrers?: unknown;
   events?: unknown;
-  eventStats?: unknown;
   monthly?: unknown;
   weekly?: unknown;
 }
@@ -394,19 +457,6 @@ export function buildSiteYearReview(
     share: shareOf(item.count, systemTotal),
   }));
 
-  const referrerMetrics = metricList(input.referrers);
-  const referrers = referrerMetrics
-    .map((item) => ({
-      label: item.x,
-      count: item.y,
-      share: shareOf(item.y, visitors),
-    }))
-    .sort((left, right) => {
-      if (right.count !== left.count) return right.count - left.count;
-      return left.label.localeCompare(right.label);
-    })
-    .slice(0, 8);
-
   const pageMap = new Map<string, number>();
   const blogMap = new Map<string, number>();
   for (const item of metricList(input.paths)) {
@@ -446,7 +496,7 @@ export function buildSiteYearReview(
     })
     .slice(0, 10);
 
-  const events = metricList(input.events)
+  const allEvents = metricList(input.events)
     .map((item) => ({
       name: item.x,
       label: eventLabel(item.x),
@@ -455,21 +505,12 @@ export function buildSiteYearReview(
     .sort((left, right) => {
       if (right.count !== left.count) return right.count - left.count;
       return left.name.localeCompare(right.name);
-    })
-    .slice(0, 12);
-  const eventStatsRecord =
-    input.eventStats && typeof input.eventStats === "object"
-      ? (input.eventStats as Record<string, unknown>)
-      : {};
-  const eventStatsData =
-    eventStatsRecord.data && typeof eventStatsRecord.data === "object"
-      ? (eventStatsRecord.data as Record<string, unknown>)
-      : eventStatsRecord;
-  const eventTotals = {
-    total: count(eventStatsData.events),
-    unique: count(eventStatsData.uniqueEvents),
-    visitors: count(eventStatsData.visitors),
-  };
+    });
+  const events = allEvents.slice(0, 12);
+  const eventStories = pickEventStories(allEvents);
+  const loadMoreCount =
+    allEvents.find((event) => event.name === "load-more")?.count ?? 0;
+  const scroll = estimateFeedScroll(loadMoreCount);
 
   const monthlyRecord =
     input.monthly && typeof input.monthly === "object"
@@ -544,11 +585,11 @@ export function buildSiteYearReview(
     countries,
     countryCount: countryMetrics.length,
     systems,
-    referrers,
     pages,
     blogs,
     events,
-    eventTotals,
+    eventStories,
+    scroll,
     monthly,
     bestMonth,
     activity: { rows, max, busiest, busiestWeekday, totalVisits },
@@ -597,9 +638,7 @@ export async function fetchUmamiSiteYearReview(
     countries: `${base}/metrics?${range}&type=country&limit=100`,
     devices: `${base}/metrics?${range}&type=device&limit=20`,
     systems: `${base}/metrics?${range}&type=os&limit=20`,
-    referrers: `${base}/metrics?${range}&type=referrer&limit=20`,
     events: `${base}/metrics?${range}&type=event&limit=40`,
-    eventStats: `${base}/events/stats?${range}`,
     monthly: `${base}/pageviews?${range}&unit=month&timezone=UTC`,
     weekly: `${base}/sessions/weekly?${range}&timezone=UTC`,
   } as const;
@@ -610,9 +649,7 @@ export async function fetchUmamiSiteYearReview(
     "countries",
     "devices",
     "systems",
-    "referrers",
     "events",
-    "eventStats",
     "monthly",
     "weekly",
   ] as const;
@@ -639,9 +676,7 @@ export async function fetchUmamiSiteYearReview(
     countries: optional.countries,
     devices: optional.devices,
     systems: optional.systems,
-    referrers: optional.referrers,
     events: optional.events,
-    eventStats: optional.eventStats,
     monthly: optional.monthly,
     weekly: optional.weekly,
   });

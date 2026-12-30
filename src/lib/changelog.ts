@@ -36,6 +36,16 @@ export const changelog: ChangelogDay[] = [
     date: "2026-12-29",
     changes: [
       {
+        kind: "Added",
+        title: "Wrapped in the account menu",
+        body: "Signed-in visitors can now open Wrapped from the account menu to jump to the 2026 in review page.",
+      },
+      {
+        kind: "Improved",
+        title: "More readable 2026 highlights",
+        body: "The 2026 in review page now turns scrolling and other visitor actions into plain-language highlights, drops the referrer list and page ranking, and keeps Where people went focused on blogs.",
+      },
+      {
         kind: "Improved",
         title: "Clearer 2026 in review wording",
         body: "The 2026 in review page now says when the app launched and keeps the explanation of the site numbers in plain language.",
@@ -43,7 +53,7 @@ export const changelog: ChangelogDay[] = [
       {
         kind: "Added",
         title: "2026 in review",
-        body: "Open 2026 in review from the account menu for a look back at the year. It shows visitor numbers from the site analytics, the pages and blogs people opened, the busiest hour, what visitors did most, and your own posts, tags and posting rhythm on your active blog. Your personal recap is only visible to you.",
+        body: "Open 2026 in review from the account menu for a look back at the year. It shows visitor numbers from the site analytics, the blogs people opened, the busiest hour, what visitors did most, and your own posts, tags and posting rhythm on your active blog. Your personal recap is only visible to you.",
       },
     ],
   },

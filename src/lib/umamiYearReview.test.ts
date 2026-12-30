@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildSiteYearReview,
   countryName,
+  estimateFeedScroll,
   eventLabel,
   fetchUmamiSiteYearReview,
+  pickEventStories,
   umamiConfigFromEnv,
   type UmamiConfig,
 } from "./umamiYearReview";
@@ -49,10 +51,6 @@ function baseInput() {
       { x: "Android OS", y: 30 },
       { x: "Mac OS", y: 20 },
     ],
-    referrers: [
-      { x: "reddit.com", y: 60 },
-      { x: "google.com", y: 30 },
-    ],
     paths: [
       { x: "/", y: 100 },
       { x: "/login/", y: 50 },
@@ -66,9 +64,6 @@ function baseInput() {
       { x: "search", y: 20 },
       { x: "made-up", y: 5 },
     ],
-    eventStats: {
-      data: { events: 120, uniqueEvents: 3, visitors: 50 },
-    },
     monthly: {
       pageviews: [
         { x: "2026-01-01T00:00:00Z", y: 100 },
@@ -174,11 +169,18 @@ describe("buildSiteYearReview", () => {
       label: "Made up",
       count: 5,
     });
-    expect(review.eventTotals).toEqual({
-      total: 120,
-      unique: 3,
-      visitors: 50,
-    });
+    expect(review.eventStories).toEqual([
+      { key: "search", value: 20, label: "searches started" },
+    ]);
+    expect(review.scroll.pages).toBe(50);
+    expect(review.scroll.kilometers).toBeCloseTo(
+      estimateFeedScroll(50).kilometers,
+      5,
+    );
+    expect(review.scroll.miles).toBeCloseTo(
+      estimateFeedScroll(50).miles,
+      5,
+    );
 
     expect(review.monthly).toHaveLength(12);
     expect(review.monthly[0]).toEqual({
@@ -231,7 +233,50 @@ describe("buildSiteYearReview", () => {
     expect(review.devices.total).toBe(0);
     expect(review.countries).toEqual([]);
     expect(review.systems).toEqual([]);
-    expect(review.eventTotals).toEqual({ total: 0, unique: 0, visitors: 0 });
+    expect(review.eventStories).toEqual([]);
+    expect(review.scroll.pages).toBe(0);
+    expect(review.scroll.kilometers).toBe(0);
+  });
+});
+
+describe("estimateFeedScroll", () => {
+  it("estimates metres and miles from loaded pages", () => {
+    const one = estimateFeedScroll(1);
+    expect(one.metersPerPage).toBeCloseTo(2.7517, 3);
+    expect(one.kilometers).toBeCloseTo(0.0027517, 5);
+    const many = estimateFeedScroll(26049);
+    expect(many.pages).toBe(26049);
+    expect(many.kilometers).toBeCloseTo(26049 * 2.7517 / 1000, 1);
+    expect(many.miles).toBeCloseTo(many.kilometers * 0.621371, 1);
+    expect(estimateFeedScroll(-5).pages).toBe(0);
+  });
+});
+
+describe("pickEventStories", () => {
+  it("picks the most interesting stories in order", () => {
+    const stories = pickEventStories(
+      [
+        { name: "reblog", count: 296 },
+        { name: "search", count: 3868 },
+        { name: "media-open", count: 12180 },
+        { name: "made-up", count: 99999 },
+        { name: "age-gate-accept", count: 1106 },
+      ],
+      3,
+    );
+    expect(stories).toEqual([
+      {
+        key: "media-open",
+        value: 12180,
+        label: "photos and videos opened full screen",
+      },
+      { key: "search", value: 3868, label: "searches started" },
+      { key: "reblog", value: 296, label: "reblogs shared" },
+    ]);
+  });
+
+  it("skips events with no recorded count", () => {
+    expect(pickEventStories([{ name: "rss-open", count: 0 }])).toEqual([]);
   });
 });
 
@@ -292,8 +337,6 @@ describe("fetchUmamiSiteYearReview", () => {
           pageviews: [{ x: "2026-12-01T00:00:00Z", y: 10 }],
           sessions: [{ x: "2026-12-01T00:00:00Z", y: 5 }],
         };
-      } else if (key.endsWith("/events/stats")) {
-        body = { data: { events: 7, uniqueEvents: 2, visitors: 3 } };
       } else if (key.endsWith("/sessions/weekly")) {
         body = Array.from({ length: 7 }, () =>
           Array.from({ length: 24 }, () => 0),
@@ -317,9 +360,11 @@ describe("fetchUmamiSiteYearReview", () => {
     expect(review.events).toEqual([
       { name: "search", label: "Searched", count: 3 },
     ]);
-    expect(review.eventTotals).toEqual({ total: 7, unique: 2, visitors: 3 });
+    expect(review.eventStories).toEqual([
+      { key: "search", value: 3, label: "searches started" },
+    ]);
     expect(review.bestMonth?.month).toBe(11);
-    expect(seen.length).toBe(11);
+    expect(seen.length).toBe(9);
     for (const entry of seen) {
       expect(entry.auth).toBe("Bearer secret");
       if (!entry.url.endsWith("/api/websites/site-1")) {
