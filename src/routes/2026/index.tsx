@@ -86,11 +86,7 @@ function visibleBlogs(site: SiteYearReview) {
 }
 
 function scrollSummary(site: SiteYearReview): string {
-  const pages = formatNumber(site.scroll.pages);
-  const kilometers = formatNumber(site.scroll.kilometers);
-  const miles = formatNumber(site.scroll.miles);
-  const metres = site.scroll.metersPerPage.toFixed(1);
-  return `Visitors loaded more posts ${pages} times. At 20 posts per page, that is about ${kilometers} kilometres, or ${miles} miles, of feed scrolled. It assumes an average feed page is about ${metres} metres long.`;
+  return `Visitors loaded more posts ${formatNumber(site.scroll.pages)} times.`;
 }
 
 function currentPartialMonth(): number | null {
@@ -569,11 +565,6 @@ function HowNumbersAreMade(props: { site: SiteYearReview | null }) {
         <li>
           Countries, devices and systems are shares of the visitors counted.
           Percentages may not add up to 100 because of rounding.
-        </li>
-        <li>
-          The miles scrolled is a rough estimate. It assumes an average feed
-          page of 20 posts is about{" "}
-          {props.site?.scroll.metersPerPage.toFixed(1) ?? "2.8"} metres long.
         </li>
         <li>
           Actions come from the app's analytics events. Search terms, post

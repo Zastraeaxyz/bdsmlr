@@ -36,6 +36,11 @@ export const changelog: ChangelogDay[] = [
     date: "2026-12-29",
     changes: [
       {
+        kind: "Improved",
+        title: "Shorter 2026 scroll note",
+        body: "The 2026 in review page now keeps the scroll estimate short and drops the extra explanation.",
+      },
+      {
         kind: "Added",
         title: "Wrapped in the account menu",
         body: "Signed-in visitors can now open Wrapped from the account menu to jump to the 2026 in review page.",
