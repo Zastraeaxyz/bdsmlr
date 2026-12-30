@@ -36,9 +36,14 @@ export const changelog: ChangelogDay[] = [
     date: "2026-12-29",
     changes: [
       {
+        kind: "Improved",
+        title: "Clearer 2026 in review wording",
+        body: "The 2026 in review page now says when the app launched and keeps the explanation of the site numbers in plain language.",
+      },
+      {
         kind: "Added",
         title: "2026 in review",
-        body: "Open 2026 in review from the account menu for a look back at the year. It shows visitor numbers from Umami, the pages and blogs people opened, the busiest hour, what visitors did most, and your own posts, tags and posting rhythm on your active blog. Your personal recap is only visible to you.",
+        body: "Open 2026 in review from the account menu for a look back at the year. It shows visitor numbers from the site analytics, the pages and blogs people opened, the busiest hour, what visitors did most, and your own posts, tags and posting rhythm on your active blog. Your personal recap is only visible to you.",
       },
     ],
   },

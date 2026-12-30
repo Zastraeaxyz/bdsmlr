@@ -167,9 +167,8 @@ export default function AboutPage() {
         <h2 class={sectionTitle}>Analytics</h2>
         <div class={prose}>
           <p>
-            Better BDSMLR uses Umami, a cookieless analytics tool. It tells us
-            which parts of the app get used, so we know where to spend time
-            and what to fix.
+            Better BDSMLR uses cookieless analytics. It tells us which parts of
+            the app get used, so we know where to spend time and what to fix.
           </p>
           <p>
             We record page views, approximate location such as country, and
@@ -191,8 +190,8 @@ export default function AboutPage() {
         </Alert>
         <div class={prose}>
           <p>
-            Umami does not use cookies. The tracker honors Do Not Track, so if
-            your browser sends it, nothing is recorded. The goal is to
+            The analytics do not use cookies. The tracker honors Do Not Track,
+            so if your browser sends it, nothing is recorded. The goal is to
             understand the app, not the people using it.
           </p>
         </div>

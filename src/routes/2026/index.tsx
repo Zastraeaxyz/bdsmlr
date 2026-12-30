@@ -87,7 +87,7 @@ function heroSub(site: SiteYearReview): string {
   const parts: string[] = [];
   if (site.trackingSince) {
     parts.push(
-      `Umami started tracking on ${formatLongDate(site.trackingSince)}.`,
+      `We launched on ${formatLongDate(site.trackingSince)}.`,
     );
   }
   if (site.totals.averageVisitSeconds > 0) {
@@ -126,7 +126,7 @@ function eventLead(site: SiteYearReview): string {
         : "";
     return `${formatNumber(totals.total)} actions were recorded${kinds} this year.`;
   }
-  return "The actions Umami recorded from visitors this year.";
+  return "The actions visitors took this year.";
 }
 
 function Hero(props: {
@@ -164,7 +164,7 @@ function Hero(props: {
               >
                 <p class="year-sub year-loading">
                   <Loader2 class="size-4 animate-spin" />
-                  Reading this year's Umami numbers...
+                  Reading this year's numbers...
                 </p>
               </Show>
             }
@@ -175,8 +175,7 @@ function Hero(props: {
                   when={site.totals.pageviews > 0}
                   fallback={
                     <p class="year-lead">
-                      Umami has not recorded any visits for Better BDSMLR in
-                      2026 yet.
+                      No visits have been recorded for Better BDSMLR in 2026 yet.
                     </p>
                   }
                 >
@@ -255,8 +254,8 @@ function SiteSections(props: { site: SiteYearReview }) {
           </ol>
         </Show>
         <p class="year-sub">
-          Umami does not store search terms, so searches appear as a count
-          without the words.
+          Search terms are not stored, so searches appear as a count without
+          the words.
         </p>
       </YearSection>
 
@@ -301,7 +300,7 @@ function SiteSections(props: { site: SiteYearReview }) {
               when={props.site.countries.length > 0}
               fallback={
                 <p class="year-sub">
-                  Umami has no country breakdown for this period.
+                  There is no country breakdown for this period.
                 </p>
               }
             >
@@ -355,7 +354,7 @@ function SiteSections(props: { site: SiteYearReview }) {
                   )}
                 </strong>
                 <span class="year-small">
-                  The average visit, estimated by Umami from page views.
+                  The average visit, estimated from page views.
                 </span>
               </p>
             </Show>
@@ -402,7 +401,7 @@ function SiteSections(props: { site: SiteYearReview }) {
           when={hasTraffic(props.site)}
           fallback={
             <p class="year-sub">
-              Umami has no pageview history for this year yet.
+              There is no pageview history for this year yet.
             </p>
           }
         >
@@ -426,8 +425,8 @@ function SiteSections(props: { site: SiteYearReview }) {
               {(since) => (
                 <>
                   {" "}
-                  Umami started tracking on {formatLongDate(since())}, so
-                  earlier months are empty.
+                  We launched on {formatLongDate(since())}, so earlier months are
+                  empty.
                 </>
               )}
             </Show>
@@ -455,7 +454,7 @@ function SiteSections(props: { site: SiteYearReview }) {
                 when={props.site.pages.length > 0}
                 fallback={
                   <p class="year-col-text">
-                    Umami has no page breakdown for this period.
+                    There is no page breakdown for this period.
                   </p>
                 }
               >
@@ -589,29 +588,29 @@ function HowNumbersAreMade(props: { site: SiteYearReview | null }) {
       </h2>
       <ul class="year-notes">
         <li>
-          Site numbers come from Umami, the cookieless analytics tool Better
-          BDSMLR uses. Only aggregate counts are shown here.
+          Site numbers come from the cookieless analytics Better BDSMLR uses.
+          Only aggregate counts are shown here.
         </li>
         <Show
           when={props.site?.trackingSince}
           fallback={
-            <li>Umami counts cover January to December 2026.</li>
+            <li>Site counts cover January to December 2026.</li>
           }
         >
           {(since) => (
             <li>
-              Umami started tracking on {formatLongDate(since())}, so months
-              before then are empty. Hours and weekdays use UTC.
+              We launched on {formatLongDate(since())}, so months before then are
+              empty. Hours and weekdays use UTC.
             </li>
           )}
         </Show>
         <li>
           Countries, devices, systems and referrers are shares of the visitors
-          Umami counted. Percentages may not add up to 100 because of rounding.
+          counted. Percentages may not add up to 100 because of rounding.
         </li>
         <li>
-          Actions come from the app's analytics events. Umami does not record
-          search terms, post content or account identities.
+          Actions come from the app's analytics events. Search terms, post content
+          and account identities are not recorded.
         </li>
         <li>
           Your 2026 is calculated in your browser from your own blog and is not
@@ -688,7 +687,7 @@ export default function Year2026Page() {
       <Title>Better BDSMLR 2026</Title>
       <Meta
         name="description"
-        content="Better BDSMLR in 2026: visitor numbers from Umami, the pages and blogs people opened, the busiest hour, and your own year in review."
+        content="Better BDSMLR in 2026: visitor numbers, the pages and blogs people opened, the busiest hour, and your own year in review."
       />
       <Hero
         site={site()}
